@@ -37,6 +37,9 @@ import ManagerDrivers from '@/views/manager/ManagerDrivers';
 import ManagerSettings from '@/views/manager/ManagerSettings';
 import ManagerProfile from '@/views/manager/ManagerProfile';
 import ManagerDirectory from '@/views/manager/ManagerDirectory';
+import ManagerDevices from '@/views/manager/ManagerDevices';
+import ManagerIncidents from '@/views/manager/ManagerIncidents';
+import AdminDashboard from '@/views/admin/AdminDashboard';
 import CommandPalette from '@/components/shared/CommandPalette';
 
 import t from '@/locales/en.json';
@@ -61,6 +64,8 @@ function getPageTitle(route: string): string {
     '/manager/fleet': t.manager.fleetTitle,
     '/manager/shipments': t.manager.shipmentsTitle,
     '/manager/drivers': t.manager.driversTitle,
+    '/manager/incidents': 'Incident Reports',
+    '/manager/devices': 'GPS Devices',
     '/manager/settings': t.manager.settingsTitle,
     '/manager/profile': t.manager.profileTitle,
   };
@@ -110,9 +115,18 @@ function AppRouter() {
       );
     }
 
-    // ─── MANAGER & ADMIN BRANCH ─────────────────────────────────
-    if (route.startsWith('/manager') || route.startsWith('/admin')) {
-      const activeRoute = route.startsWith('/admin') ? '/manager/dashboard' : route;
+    // ─── ADMIN BRANCH (Dedicated Sole Admin Experience) ────────
+    if (route.startsWith('/admin')) {
+      return (
+        <ProtectedRoute allowedRoles={['ADMIN']}>
+          <AdminDashboard />
+        </ProtectedRoute>
+      );
+    }
+
+    // ─── MANAGER BRANCH ─────────────────────────────────────────
+    if (route.startsWith('/manager')) {
+      const activeRoute = route;
       return (
         <ProtectedRoute allowedRoles={['MANAGER', 'ADMIN']}>
           <ManagerLayout title={getPageTitle(activeRoute)}>
@@ -120,6 +134,8 @@ function AppRouter() {
             {activeRoute === '/manager/fleet' && <ManagerFleet />}
             {activeRoute === '/manager/shipments' && <ManagerShipments />}
             {activeRoute === '/manager/drivers' && <ManagerDrivers />}
+            {activeRoute === '/manager/incidents' && <ManagerIncidents />}
+            {activeRoute === '/manager/devices' && <ManagerDevices />}
             {activeRoute === '/manager/settings' && <ManagerSettings />}
             {activeRoute === '/manager/profile' && <ManagerProfile />}
             {activeRoute === '/manager/directory' && <ManagerDirectory />}

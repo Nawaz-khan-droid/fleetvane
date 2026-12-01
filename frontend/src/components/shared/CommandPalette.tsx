@@ -58,6 +58,8 @@ export default function CommandPalette() {
           { id: 'm-fleet', label: 'Fleet Tracker', description: 'Live vehicle tracking map', icon: Truck, action: () => navigate('/manager/fleet'), category: 'Manager' },
           { id: 'm-shipments', label: 'Shipments', description: 'Manage all shipments', icon: Package, action: () => navigate('/manager/shipments'), category: 'Manager' },
           { id: 'm-drivers', label: 'Drivers', description: 'Manage driver profiles', icon: Users, action: () => navigate('/manager/drivers'), category: 'Manager' },
+          { id: 'm-incidents', label: 'Incident Reports', description: 'View driver delays & road incidents', icon: FileText, action: () => navigate('/manager/incidents'), category: 'Manager' },
+          { id: 'm-devices', label: 'GPS Devices', description: 'Manage Traccar GPS device links', icon: Truck, action: () => navigate('/manager/devices'), category: 'Manager' },
           { id: 'm-settings', label: 'Settings', description: 'Account & security', icon: Settings, action: () => navigate('/manager/settings'), category: 'Manager' },
         );
       } else if (role === 'CLIENT') {

@@ -31,7 +31,9 @@ export function DemoModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
       onClose();
       
       // Route based on role
-      if (user?.role === 'MANAGER' || user?.role === 'ADMIN') {
+      if (user?.role === 'ADMIN') {
+        navigate('/admin');
+      } else if (user?.role === 'MANAGER') {
         navigate('/manager/dashboard');
       } else if (user?.role === 'DRIVER') {
         navigate('/driver/dashboard');

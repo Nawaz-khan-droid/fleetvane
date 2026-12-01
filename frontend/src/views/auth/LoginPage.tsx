@@ -48,7 +48,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const user = await login(email, password);
-      if (user.role === 'CLIENT') navigate('/client/dashboard');
+      if (user.role === 'ADMIN') navigate('/admin');
+      else if (user.role === 'CLIENT') navigate('/client/dashboard');
       else if (user.role === 'DRIVER') navigate('/driver/dashboard');
       else navigate('/manager/dashboard');
     } catch {
@@ -66,7 +67,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const user = await login(acc.email, acc.password);
-      if (user.role === 'CLIENT') navigate('/client/dashboard');
+      if (user.role === 'ADMIN') navigate('/admin');
+      else if (user.role === 'CLIENT') navigate('/client/dashboard');
       else if (user.role === 'DRIVER') navigate('/driver/dashboard');
       else navigate('/manager/dashboard');
     } catch {
