@@ -19,9 +19,17 @@ import org.springframework.web.bind.annotation.*;
 public class TrackingController {
 
     private final TrackingService trackingService;
+    private final com.fleetvane.auth.repository.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TrackingController(TrackingService trackingService,
+                              com.fleetvane.auth.repository.UserRepository userRepository) {
+        this.trackingService = trackingService;
+        this.userRepository = userRepository;
+    }
 
     public TrackingController(TrackingService trackingService) {
-        this.trackingService = trackingService;
+        this(trackingService, null);
     }
 
     @PutMapping("/vehicles/{id}/location")
@@ -32,7 +40,8 @@ public class TrackingController {
             Authentication authentication) {
         Long userId = extractUserId(authentication);
         String role = extractRole(authentication);
-        trackingService.updateVehicleLocation(id, request, role, userId);
+        Long companyId = resolveCompanyId(userId);
+        trackingService.updateVehicleLocation(id, request, role, userId, companyId);
         return ResponseEntity.ok().build();
     }
 
@@ -44,7 +53,13 @@ public class TrackingController {
             Authentication authentication) {
         Long userId = extractUserId(authentication);
         String role = extractRole(authentication);
-        return ResponseEntity.ok(trackingService.getVehicleHistory(id, pageable, role, userId));
+        Long companyId = resolveCompanyId(userId);
+        return ResponseEntity.ok(trackingService.getVehicleHistory(id, pageable, role, userId, companyId));
+    }
+
+    private Long resolveCompanyId(Long userId) {
+        if (userRepository == null || userId == null) return null;
+        return userRepository.findById(userId).map(com.fleetvane.auth.entity.User::getCompanyId).orElse(null);
     }
 
     private Long extractUserId(Authentication authentication) {

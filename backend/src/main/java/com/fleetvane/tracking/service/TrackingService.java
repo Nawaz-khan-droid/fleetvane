@@ -47,24 +47,43 @@ public class TrackingService {
         this.ws = ws;
     }
 
-    private void enforceVehicleAccess(Long vehicleId, String role, Long userId) {
-        if (!"DRIVER".equals(role)) return;
-        DriverProfile profile = driverProfileRepository.findByUserId(userId)
-                .orElseThrow(() -> new BusinessException("No driver profile found", HttpStatus.FORBIDDEN));
-        if (!vehicleId.equals(profile.getVehicleId())) {
-            throw new BusinessException("You are not assigned to this vehicle", HttpStatus.FORBIDDEN);
+    private void enforceVehicleAccess(Long vehicleId, String role, Long userId, Long companyId) {
+        if ("DRIVER".equals(role)) {
+            DriverProfile profile = driverProfileRepository.findByUserId(userId)
+                    .orElseThrow(() -> new BusinessException("No driver profile found", HttpStatus.FORBIDDEN));
+            if (!vehicleId.equals(profile.getVehicleId())) {
+                throw new BusinessException("You are not assigned to this vehicle", HttpStatus.FORBIDDEN);
+            }
+            return;
+        }
+        if (companyId != null) {
+            Long vehicleCompanyId = vehiclePersistencePort.getCompanyId(vehicleId);
+            if (vehicleCompanyId != null && !companyId.equals(vehicleCompanyId)) {
+                throw new BusinessException("Vehicle does not belong to your company", HttpStatus.FORBIDDEN);
+            }
         }
     }
 
     @Transactional
     public void updateVehicleLocation(Long vehicleId, LocationUpdateRequest request, String role, Long userId) {
-        enforceVehicleAccess(vehicleId, role, userId);
+        updateVehicleLocation(vehicleId, request, role, userId, null);
+    }
+
+    @Transactional
+    public void updateVehicleLocation(Long vehicleId, LocationUpdateRequest request, String role, Long userId, Long companyId) {
+        enforceVehicleAccess(vehicleId, role, userId, companyId);
 
         double heading = request.heading() != null ? request.heading() : 0.0;
         double speed   = request.speed()   != null ? request.speed()   : 0.0;
 
         vehiclePersistencePort.applyGpsLocation(vehicleId, request.lat(), request.lng(), heading);
-        gpsEventRepository.save(new GpsEvent(vehicleId, request.lat(), request.lng(), heading, speed));
+        GpsEvent gpsEvent = new GpsEvent(vehicleId, request.lat(), request.lng(), heading, speed);
+        if ("DRIVER".equals(role)) {
+            gpsEvent.setDriverId(userId);
+        }
+        Long resolvedCompanyId = companyId != null ? companyId : vehiclePersistencePort.getCompanyId(vehicleId);
+        gpsEvent.setCompanyId(resolvedCompanyId);
+        gpsEventRepository.save(gpsEvent);
 
         // Find the active shipment for this vehicle (DISPATCHED or IN_TRANSIT)
         var activeShipmentOpt = shipmentRepository.findTopByVehicleIdAndStatusIn(vehicleId, List.of("DISPATCHED", "IN_TRANSIT"));
@@ -92,7 +111,13 @@ public class TrackingService {
                 heading,
                 speed,
                 vehiclePersistencePort.getStatus(vehicleId),
-                activeShipmentId
+                activeShipmentId,
+                activeShipmentId,
+                "DRIVER".equals(role) ? userId : null,
+                null,
+                null,
+                resolvedCompanyId,
+                false
         );
 
         // Broadcast to manager fleet-map (all vehicles)
@@ -106,7 +131,12 @@ public class TrackingService {
 
     @Transactional(readOnly = true)
     public Page<GpsEvent> getVehicleHistory(Long vehicleId, Pageable pageable, String role, Long userId) {
-        enforceVehicleAccess(vehicleId, role, userId);
+        return getVehicleHistory(vehicleId, pageable, role, userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<GpsEvent> getVehicleHistory(Long vehicleId, Pageable pageable, String role, Long userId, Long companyId) {
+        enforceVehicleAccess(vehicleId, role, userId, companyId);
         if (!vehiclePersistencePort.vehicleExists(vehicleId)) {
             throw new ResourceNotFoundException("Vehicle", "id", vehicleId);
         }

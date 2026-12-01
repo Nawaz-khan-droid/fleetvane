@@ -31,6 +31,9 @@ public class GpsEvent {
     @Column(name = "driver_id")
     private Long driverId;
 
+    @Column(name = "company_id")
+    private Long companyId;
+
     public GpsEvent() {}
 
     public GpsEvent(Long vehicleId, Double lat, Double lng, Double heading, Double speed) {
@@ -65,4 +68,7 @@ public class GpsEvent {
 
     public Long getDriverId() { return driverId; }
     public void setDriverId(Long driverId) { this.driverId = driverId; }
+
+    public Long getCompanyId() { return companyId; }
+    public void setCompanyId(Long companyId) { this.companyId = companyId; }
 }
