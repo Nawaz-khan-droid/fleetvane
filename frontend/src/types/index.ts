@@ -40,6 +40,7 @@ export interface UserPayload {
   createdAt?: string;
   companyName?: string;
   companyId?: string | number;
+  isDemo?: boolean;
 }
 
 export interface Company {
@@ -124,7 +125,39 @@ export interface Vehicle {
   lat: number;
   lng: number;
   heading: number;
+  speed?: number;
+  driverName?: string | null;
+  simulated?: boolean;
+  originAddress?: string | null;
+  destinationAddress?: string | null;
+  originLat?: number | null;
+  originLng?: number | null;
+  destLat?: number | null;
+  destLng?: number | null;
+  routeGeometry?: [number, number][] | null;
   driverProfiles?: { userId: string; isAvailable: boolean; user: { id: string; name: string; email: string } }[];
+}
+
+export interface GpsDevice {
+  id: number;
+  name: string;
+  identifier: string;
+  driverId: number | null;
+  driverName: string | null;
+  driverEmail: string | null;
+  phone: string | null;
+  vehicleId: number | null;
+  vehiclePlate: string | null;
+  lastLatitude: number | null;
+  lastLongitude: number | null;
+  lastSpeed: number | null;
+  lastAccuracy: number | null;
+  lastHeading: number | null;
+  lastLocationUpdate: string | null;
+  online: boolean;
+  companyId: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface DriverWithProfile {
@@ -142,13 +175,18 @@ export interface DriverWithProfile {
 }
 
 export interface IncidentReport {
-  id: string;
+  id: string | number;
   type: ReportType;
   description: string;
-  driverId: string;
-  shipmentId: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  driverId: string | number;
+  driverName?: string | null;
+  driverEmail?: string | null;
+  shipmentId: string | number | null;
+  companyId?: number | null;
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
 }
 
 export type PageResponse<T> = {

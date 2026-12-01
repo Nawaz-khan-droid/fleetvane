@@ -7,6 +7,8 @@ import { motion } from 'framer-motion';
 
 interface ApiErrorResponse {
     error?: string;
+    detail?: string;
+    message?: string;
 }
 
 function ActivationForm() {
@@ -27,6 +29,11 @@ function ActivationForm() {
         e.preventDefault();
         setError('');
         setStatusMessage('');
+
+        if (!token) {
+            setError("Missing activation token. Please use the full activation link from your email.");
+            return;
+        }
         
         if (password !== confirmPassword) {
             setError("Passwords do not match!");
@@ -51,8 +58,8 @@ function ActivationForm() {
                     router.push('/login');
                 }, 2000);
             } else {
-                const data: ApiErrorResponse = await response.json();
-                setError(data.error || "Activation failed. Link may be expired.");
+                const data: ApiErrorResponse = await response.json().catch(() => ({}));
+                setError(data.detail || data.message || data.error || "Activation failed. Link may be expired.");
             }
         } catch (err) {
             setError("Network gateway failure. Unable to contact server.");

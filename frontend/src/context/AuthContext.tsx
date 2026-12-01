@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useReducer, useCallback, useEffect, ReactNode } from 'react';
 import type { UserPayload, UserRole } from '@/types';
-import { setOnSessionExpired, setAuthToken } from '@/lib/fetchWithAuth';
+import { setOnSessionExpired, setOnTokenRefreshed, setAuthToken, refreshAccessToken } from '@/lib/fetchWithAuth';
 
 // ─── State Shape ─────────────────────────────────────────────
 interface AuthState {
@@ -55,15 +55,45 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
   }
 }
 
+// ─── Helper: decode JWT payload claims safely ────────────────
+function parseJwtClaims(token?: string | null): Record<string, any> | null {
+  if (!token || typeof window === 'undefined') return null;
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
+function isJwtExpired(token?: string | null, leewaySeconds = 30): boolean {
+  const claims = parseJwtClaims(token);
+  if (!claims || typeof claims.exp !== 'number') return true;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  return claims.exp <= nowSeconds + leewaySeconds;
+}
+
 // ─── Helper: normalize user payload ─────────────────────────
-function normalizeUser(rawUser: any): UserPayload {
+function normalizeUser(rawUser: any, token?: string | null): UserPayload {
   if (!rawUser) return rawUser;
-  const id = rawUser.userId || rawUser.id || '';
+  const claims = parseJwtClaims(token);
+  const id = rawUser.userId || rawUser.id || claims?.id || '';
+  const rawCompanyId = rawUser.companyId ?? claims?.companyId;
+  const isDemo = rawUser.isDemo !== undefined ? Boolean(rawUser.isDemo) : Boolean(claims?.isDemo);
   return {
     ...rawUser,
-    userId: id,
-    id: id,
-    companyId: rawUser.companyId ? Number(rawUser.companyId) : undefined,
+    userId: String(id),
+    id: String(id),
+    companyId: rawCompanyId !== undefined && rawCompanyId !== null ? Number(rawCompanyId) : undefined,
+    isDemo,
   };
 }
 
@@ -88,16 +118,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error: null,
   });
 
-  // On mount, try to refresh the token using the HttpOnly cookie
+  // On mount, restore valid non-expired token or refresh via HttpOnly cookie
   useEffect(() => {
     const initAuth = async () => {
       try {
         if (typeof window !== 'undefined') {
           const savedToken = localStorage.getItem('fleetvane_token');
           const savedUser = localStorage.getItem('fleetvane_user');
-          if (savedToken && savedUser) {
+          if (savedToken && savedUser && !isJwtExpired(savedToken, 30)) {
             try {
-              const user = normalizeUser(JSON.parse(savedUser));
+              let user = normalizeUser(JSON.parse(savedUser), savedToken);
+              // Refresh /api/auth/me once if older cached user lacks isDemo
+              if (JSON.parse(savedUser)?.isDemo === undefined) {
+                const meRes = await fetch('/api/auth/me', {
+                  headers: { Authorization: `Bearer ${savedToken}` },
+                }).catch(() => null);
+                if (meRes && meRes.ok) {
+                  const meData = await meRes.json().catch(() => null);
+                  if (meData) user = normalizeUser(meData, savedToken);
+                }
+              }
               dispatch({
                 type: 'LOGIN_SUCCESS',
                 payload: { user, token: savedToken },
@@ -106,16 +146,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             } catch {}
           }
         }
-        const res = await fetch('/api/auth/refresh', { method: 'POST' });
+        const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
-          const user = normalizeUser(data.user);
+          const token = data.token || data.accessToken;
+          const user = normalizeUser(data.user, token);
           dispatch({
             type: 'LOGIN_SUCCESS',
-            payload: { user, token: data.token || data.accessToken },
+            payload: { user, token },
           });
         } else {
-          dispatch({ type: 'SET_LOADING', payload: false });
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('fleetvane_token');
+            localStorage.removeItem('fleetvane_user');
+          }
+          dispatch({ type: 'LOGOUT' });
         }
       } catch (err) {
         dispatch({ type: 'SET_LOADING', payload: false });
@@ -127,12 +172,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // We no longer rely on useEffect to sync the token to prevent race conditions during route transitions.
   // The token is now set synchronously in the reducer.
 
-  // Register session-expired handler so fetchWithAuth can trigger logout on 401
+  // Register session-expired, token-refresh, and proactive renewal handlers
   useEffect(() => {
-    setOnSessionExpired(() => {
+    const clearAndLogout = () => {
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('fleetvane_token');
+        localStorage.removeItem('fleetvane_user');
+      }
       dispatch({ type: 'LOGOUT' });
+    };
+
+    setOnSessionExpired(clearAndLogout);
+
+    setOnTokenRefreshed((newToken, rawUser) => {
+      if (typeof window === 'undefined') return;
+      try {
+        const stored = localStorage.getItem('fleetvane_user');
+        const parsedStored = stored ? JSON.parse(stored) : null;
+        const userSource = rawUser ?? parsedStored;
+        if (userSource) {
+          const user = normalizeUser(userSource, newToken);
+          dispatch({
+            type: 'LOGIN_SUCCESS',
+            payload: { user, token: newToken },
+          });
+        }
+      } catch {
+        setAuthToken(newToken);
+      }
     });
-    return () => setOnSessionExpired(null);
+
+    const handleRefreshRequest = async () => {
+      const next = await refreshAccessToken();
+      if (!next && typeof window !== 'undefined' && localStorage.getItem('fleetvane_token')) {
+        clearAndLogout();
+      }
+    };
+    window.addEventListener('fleetvane:refresh-token', handleRefreshRequest);
+
+    const refreshInterval = window.setInterval(() => {
+      const currentToken = localStorage.getItem('fleetvane_token');
+      if (currentToken && isJwtExpired(currentToken, 120)) {
+        void handleRefreshRequest();
+      }
+    }, 60_000);
+
+    return () => {
+      setOnSessionExpired(null);
+      setOnTokenRefreshed(null);
+      window.removeEventListener('fleetvane:refresh-token', handleRefreshRequest);
+      window.clearInterval(refreshInterval);
+    };
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -145,8 +235,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || data.detail || 'Login failed');
-      const user: UserPayload = normalizeUser(data.user);
-      dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token: data.token || data.accessToken } });
+      const token = data.token || data.accessToken;
+      const user: UserPayload = normalizeUser(data.user, token);
+      dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
       return user;
     } catch (err) {
       dispatch({ type: 'SET_ERROR', payload: (err as Error).message });
@@ -169,8 +260,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || data.detail || 'Signup failed');
       // Auto-login after signup
-      const user: UserPayload = normalizeUser(data.user);
-      dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token: data.token || data.accessToken } });
+      const token = data.token || data.accessToken;
+      const user: UserPayload = normalizeUser(data.user, token);
+      dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
     } catch (err) {
       dispatch({ type: 'SET_ERROR', payload: (err as Error).message });
       throw err;
@@ -196,7 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const updateSessionToken = useCallback((token: string, user: UserPayload) => {
-    dispatch({ type: 'LOGIN_SUCCESS', payload: { user: normalizeUser(user), token } });
+    dispatch({ type: 'LOGIN_SUCCESS', payload: { user: normalizeUser(user, token), token } });
   }, []);
 
   return (

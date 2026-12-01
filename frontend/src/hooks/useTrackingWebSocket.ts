@@ -3,63 +3,60 @@
  *
  * Real-time STOMP/SockJS hook for FleetVane live tracking.
  *
- * Subscribes to two backend topics:
- *   /topic/fleet.vehicles            — live VehicleLocationEvent frames (manager map)
- *   /topic/shipment.{id}.tracking   — per-shipment milestone events (client/driver)
- *
- * On each telemetry frame the hook patches the Zustand vehicle slice in-place,
- * so Leaflet marker positions update without any page reload.
- *
- * Dependencies already in package.json:
- *   "@stomp/stompjs": "^7.3.0"
- *   "sockjs-client":  "^1.6.1"
+ * Subscribes to scoped backend topics:
+ *   /topic/fleet.vehicles             — real DB vehicle & Traccar GPS frames
+ *   /topic/simulation.vehicles        — pure in-memory simulated vehicle frames
+ *   /topic/shipment.{id}.tracking     — per-shipment milestone & live location events
  */
 
 import { useEffect, useRef, useCallback } from 'react';
 import { Client, IMessage, StompSubscription } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 
-// ── Shape of an incoming telemetry frame from TrackingService ──────────────
 export interface VehicleLocationEvent {
-  vehicleId: number;
+  vehicleId: number | null;
   plateNumber: string;
   lat: number;
   lng: number;
   heading: number;
   speed: number;
   status: string;
+  currentShipmentId?: number | null;
   activeShipmentId: number | null;
+  driverId?: number | null;
+  deviceId?: number | null;
+  deviceName?: string | null;
+  companyId?: number | null;
+  simulated?: boolean;
+}
+
+export interface IncidentAlertEvent {
+  id: number;
+  type: string;
+  description: string;
+  lat?: number | null;
+  lng?: number | null;
+  driverId?: number | null;
+  driverName?: string | null;
+  driverEmail?: string | null;
+  shipmentId?: number | null;
+  companyId?: number | null;
+  createdAt: string;
 }
 
 export type MilestoneMessage = string;
 
 interface UseTrackingWebSocketOptions {
-  /** JWT bearer token — passed as STOMP connect header for authentication. */
   token: string | null;
-
-  /**
-   * Called on every vehicle location frame from /topic/fleet.vehicles.
-   * Merge this into the Zustand vehicle store inside the callback.
-   */
   onVehicleUpdate?: (event: VehicleLocationEvent) => void;
-
-  /**
-   * Specific shipment ID to subscribe to.
-   * When provided, also subscribes to /topic/shipment.{shipmentId}.tracking.
-   */
+  onSimulationUpdate?: (event: VehicleLocationEvent) => void;
+  onIncidentUpdate?: (event: IncidentAlertEvent) => void;
   shipmentId?: string | number | null;
-
-  /** Called with the raw milestone string (e.g. "✅ Shipment #42 ARRIVED"). */
   onMilestone?: (message: MilestoneMessage) => void;
-
-  /**
-   * WebSocket endpoint exposed by Spring Boot's WebSocket config.
-   * Defaults to the local dev backend — override via NEXT_PUBLIC_WS_URL env var.
-   */
   wsUrl?: string;
-
-  /** Fleet-wide telemetry is restricted to managers and administrators. */
   subscribeFleet?: boolean;
+  subscribeSimulation?: boolean;
+  subscribeIncidents?: boolean;
 }
 
 const DEFAULT_WS_URL =
@@ -69,19 +66,29 @@ const DEFAULT_WS_URL =
 export function useTrackingWebSocket({
   token,
   onVehicleUpdate,
+  onSimulationUpdate,
+  onIncidentUpdate,
   shipmentId,
   onMilestone,
   wsUrl = DEFAULT_WS_URL,
   subscribeFleet = false,
+  subscribeSimulation = false,
+  subscribeIncidents = false,
 }: UseTrackingWebSocketOptions): void {
   const clientRef = useRef<Client | null>(null);
   const vehicleSubRef = useRef<StompSubscription | null>(null);
+  const simSubRef = useRef<StompSubscription | null>(null);
+  const incidentSubRef = useRef<StompSubscription | null>(null);
   const shipmentSubRef = useRef<StompSubscription | null>(null);
 
-  // Stable callback refs — avoid re-triggering effect on every render cycle
   const onVehicleUpdateRef = useRef(onVehicleUpdate);
+  const onSimulationUpdateRef = useRef(onSimulationUpdate);
+  const onIncidentUpdateRef = useRef(onIncidentUpdate);
   const onMilestoneRef = useRef(onMilestone);
+
   useEffect(() => { onVehicleUpdateRef.current = onVehicleUpdate; }, [onVehicleUpdate]);
+  useEffect(() => { onSimulationUpdateRef.current = onSimulationUpdate; }, [onSimulationUpdate]);
+  useEffect(() => { onIncidentUpdateRef.current = onIncidentUpdate; }, [onIncidentUpdate]);
   useEffect(() => { onMilestoneRef.current = onMilestone; }, [onMilestone]);
 
   const handleVehicleFrame = useCallback((msg: IMessage) => {
@@ -89,58 +96,118 @@ export function useTrackingWebSocket({
       const event: VehicleLocationEvent = JSON.parse(msg.body);
       onVehicleUpdateRef.current?.(event);
     } catch {
-      // Malformed frame — ignore silently
+      // ignore malformed frame
     }
   }, []);
 
-  const handleMilestoneFrame = useCallback((msg: IMessage) => {
+  const handleSimulationFrame = useCallback((msg: IMessage) => {
     try {
-      // Milestone may arrive as a plain string or a JSON-wrapped string
-      const text = msg.body.startsWith('"') ? JSON.parse(msg.body) : msg.body;
+      const event: VehicleLocationEvent = JSON.parse(msg.body);
+      onSimulationUpdateRef.current?.(event);
+    } catch {
+      // ignore malformed frame
+    }
+  }, []);
+
+  const handleIncidentFrame = useCallback((msg: IMessage) => {
+    try {
+      const event: IncidentAlertEvent = JSON.parse(msg.body);
+      onIncidentUpdateRef.current?.(event);
+    } catch {
+      // ignore malformed frame
+    }
+  }, []);
+
+  const handleShipmentFrame = useCallback((msg: IMessage) => {
+    try {
+      const trimmed = msg.body.trim();
+      if (trimmed.startsWith('{')) {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+          onVehicleUpdateRef.current?.(parsed as VehicleLocationEvent);
+          return;
+        }
+      }
+      const text = trimmed.startsWith('"') ? JSON.parse(trimmed) : trimmed;
       onMilestoneRef.current?.(text);
     } catch {
       onMilestoneRef.current?.(msg.body);
     }
   }, []);
 
+  const isJwtExpiringSoon = (jwt: string, leewaySeconds = 15): boolean => {
+    try {
+      const parts = jwt.split('.');
+    if (parts.length < 2) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join(''),
+    );
+    const claims = JSON.parse(json) as { exp?: unknown };
+    if (typeof claims?.exp !== 'number') return true;
+    return claims.exp <= Math.floor(Date.now() / 1000) + leewaySeconds;
+  } catch {
+    return true;
+  }
+}
+
   useEffect(() => {
     if (!token) return;
 
-    const stompClient = new Client({
-      // SockJS factory provides the HTTP→WS upgrade negotiation path
-      webSocketFactory: () => new SockJS(wsUrl) as WebSocket,
+    if (isJwtExpiringSoon(token, 15)) {
+      window.dispatchEvent(new CustomEvent('fleetvane:refresh-token'));
+      return;
+    }
 
+    const stompClient = new Client({
+      webSocketFactory: () => new SockJS(wsUrl) as WebSocket,
       connectHeaders: {
         Authorization: `Bearer ${token}`,
       },
-
-      // Exponential back-off: reconnect every 5 s after a drop
       reconnectDelay: 5000,
-
       onConnect: () => {
-        // ── Fleet-wide live vehicle position stream ─────────────────────
         if (subscribeFleet) {
           vehicleSubRef.current = stompClient.subscribe(
             '/topic/fleet.vehicles',
             handleVehicleFrame,
           );
         }
-
-        // ── Per-shipment milestone channel (if caller provides an ID) ───
+        if (subscribeSimulation) {
+          simSubRef.current = stompClient.subscribe(
+            '/topic/simulation.vehicles',
+            handleSimulationFrame,
+          );
+        }
+        if (subscribeIncidents) {
+          incidentSubRef.current = stompClient.subscribe(
+            '/topic/fleet.incidents',
+            handleIncidentFrame,
+          );
+        }
         if (shipmentId != null) {
           shipmentSubRef.current = stompClient.subscribe(
             `/topic/shipment.${shipmentId}.tracking`,
-            handleMilestoneFrame,
+            handleShipmentFrame,
           );
         }
       },
-
       onStompError: (frame) => {
-        console.error('[WS] STOMP error:', frame.headers['message'], frame.body);
+        const msg = frame.headers['message'] || frame.body || 'STOMP broker error';
+        if (msg.toLowerCase().includes('authentication')) {
+          console.warn('[WS] STOMP authentication expired or invalid, refreshing session:', msg);
+          void stompClient.deactivate();
+          window.dispatchEvent(new CustomEvent('fleetvane:refresh-token'));
+        } else {
+          console.warn('[WS] STOMP error:', msg, frame.body);
+        }
       },
-
       onDisconnect: () => {
         vehicleSubRef.current = null;
+        simSubRef.current = null;
+        incidentSubRef.current = null;
         shipmentSubRef.current = null;
       },
     });
@@ -149,15 +216,17 @@ export function useTrackingWebSocket({
     clientRef.current = stompClient;
 
     return () => {
-      // Graceful teardown — unsubscribe before deactivating
       vehicleSubRef.current?.unsubscribe();
+      simSubRef.current?.unsubscribe();
+      incidentSubRef.current?.unsubscribe();
       shipmentSubRef.current?.unsubscribe();
       vehicleSubRef.current = null;
+      simSubRef.current = null;
+      incidentSubRef.current = null;
       shipmentSubRef.current = null;
       stompClient.deactivate();
       clientRef.current = null;
     };
-  // Re-connects only when token, shipmentId, or wsUrl changes
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, shipmentId, wsUrl, subscribeFleet]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, shipmentId, wsUrl, subscribeFleet, subscribeSimulation, subscribeIncidents]);
 }
