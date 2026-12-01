@@ -50,4 +50,11 @@ public class VehiclePersistenceAdapter implements VehiclePersistencePort {
                 .map(Vehicle::getStatus)
                 .orElse(null);
     }
+
+    @Override
+    public Long getCompanyId(long vehicleId) {
+        return vehicleRepository.findById(vehicleId)
+                .map(Vehicle::getCompanyId)
+                .orElse(null);
+    }
 }

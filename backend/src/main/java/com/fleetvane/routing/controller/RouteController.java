@@ -18,9 +18,17 @@ import java.util.UUID;
 public class RouteController {
 
     private final RouteSolverService routeSolverService;
+    private final com.fleetvane.auth.repository.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public RouteController(RouteSolverService routeSolverService,
+                           com.fleetvane.auth.repository.UserRepository userRepository) {
+        this.routeSolverService = routeSolverService;
+        this.userRepository = userRepository;
+    }
 
     public RouteController(RouteSolverService routeSolverService) {
-        this.routeSolverService = routeSolverService;
+        this(routeSolverService, null);
     }
 
     @PostMapping
@@ -28,13 +36,28 @@ public class RouteController {
     public RouteSolutionResponse solveNow(@Valid @RequestBody CreateOptimizationJobRequest request,
                                           Authentication authentication) {
         Long userId = extractUserId(authentication);
-        return routeSolverService.solveSync(request, userId);
+        Long companyId = resolveCompanyId(userId);
+        return routeSolverService.solveSync(request, userId, companyId);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'ROLE_ADMIN', 'MANAGER', 'ROLE_MANAGER')")
-    public OptimizationJobDto getJobStatus(@PathVariable UUID id) {
-        return routeSolverService.getJobStatus(id);
+    public OptimizationJobDto getJobStatus(@PathVariable UUID id, Authentication authentication) {
+        OptimizationJobDto dto = routeSolverService.getJobStatus(id);
+        Long userId = extractUserId(authentication);
+        if (dto.requestedBy() != null && !userId.equals(dto.requestedBy())) {
+            Long callerCompany = resolveCompanyId(userId);
+            Long ownerCompany = resolveCompanyId(dto.requestedBy());
+            if (callerCompany == null || !callerCompany.equals(ownerCompany)) {
+                throw new BusinessException("Access Denied: Optimization job belongs to another company", HttpStatus.FORBIDDEN);
+            }
+        }
+        return dto;
+    }
+
+    private Long resolveCompanyId(Long userId) {
+        if (userRepository == null || userId == null) return null;
+        return userRepository.findById(userId).map(com.fleetvane.auth.entity.User::getCompanyId).orElse(null);
     }
 
     private Long extractUserId(Authentication authentication) {

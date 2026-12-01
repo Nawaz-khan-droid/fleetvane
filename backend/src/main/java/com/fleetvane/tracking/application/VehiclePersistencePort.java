@@ -22,4 +22,9 @@ public interface VehiclePersistencePort {
 
     /** @return the vehicle's current status string (e.g. "AVAILABLE", "IN_USE") for broadcast payloads. */
     String getStatus(long vehicleId);
+
+    /** @return the vehicle's owning companyId for multi-tenant isolation. */
+    default Long getCompanyId(long vehicleId) {
+        return null;
+    }
 }

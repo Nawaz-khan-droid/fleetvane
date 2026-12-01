@@ -44,6 +44,10 @@ public class RouteSolverService {
     static final int MAX_SHIPMENTS = 200;
 
     public RouteSolutionResponse solveSync(CreateOptimizationJobRequest request, Long userId) {
+        return solveSync(request, userId, null);
+    }
+
+    public RouteSolutionResponse solveSync(CreateOptimizationJobRequest request, Long userId, Long companyId) {
         // Fail-fast FIRST: reject oversized problems before any database I/O
         if (request.vehicleIds().size() > MAX_VEHICLES || request.shipmentIds().size() > MAX_SHIPMENTS) {
             throw new BusinessException(
@@ -52,10 +56,12 @@ public class RouteSolverService {
                     HttpStatus.BAD_REQUEST);
         }
 
-        List<FleetQueryPort.VehicleData> vehicleData =
-                fleetQueryPort.findAllById(request.vehicleIds());
-        List<ShipmentQueryPort.ShipmentData> shipmentData =
-                shipmentQueryPort.findAllById(request.shipmentIds());
+        List<FleetQueryPort.VehicleData> vehicleData = companyId != null
+                ? fleetQueryPort.findAllByIdAndCompanyId(request.vehicleIds(), companyId)
+                : fleetQueryPort.findAllById(request.vehicleIds());
+        List<ShipmentQueryPort.ShipmentData> shipmentData = companyId != null
+                ? shipmentQueryPort.findAllByIdAndCompanyId(request.shipmentIds(), companyId)
+                : shipmentQueryPort.findAllById(request.shipmentIds());
 
         if (vehicleData.isEmpty() || shipmentData.isEmpty()) {
             throw new BusinessException("Must provide valid vehicles and shipments", HttpStatus.BAD_REQUEST);

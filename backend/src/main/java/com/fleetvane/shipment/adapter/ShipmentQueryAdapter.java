@@ -24,6 +24,17 @@ public class ShipmentQueryAdapter implements ShipmentQueryPort {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    public List<ShipmentData> findAllByIdAndCompanyId(List<Long> shipmentIds, Long companyId) {
+        if (companyId == null) {
+            return List.of();
+        }
+        return shipmentRepository.findAllById(shipmentIds).stream()
+                .filter(s -> companyId.equals(s.getTransportCompanyId()))
+                .map(this::toData)
+                .collect(Collectors.toList());
+    }
+
     private ShipmentData toData(Shipment shipment) {
         long weightGrams = shipment.getWeight() != null ? (long) (shipment.getWeight() * 1000) : 0L;
         Double volumeM3 = shipment.getVolumeM3() != null ? shipment.getVolumeM3() : 0.0;

@@ -51,45 +51,45 @@ public class ShipmentService {
     @Transactional(readOnly = true)
     public Page<ShipmentDto> getAllShipments(Pageable pageable, String status, Long clientId, Long driverId, String role, Long userId, Long companyId) {
         Page<Shipment> shipments;
-        
-        if ("CLIENT".equals(role)) {
+        String normalizedRole = role != null && role.startsWith("ROLE_") ? role.substring(5) : role;
+
+        if ("CLIENT".equals(normalizedRole)) {
             shipments = shipmentRepository.findByClientId(userId, pageable);
-        } else if ("DRIVER".equals(role)) {
+        } else if ("DRIVER".equals(normalizedRole)) {
             shipments = shipmentRepository.findByDriverId(userId, pageable);
         } else {
+            if (companyId == null) {
+                return Page.empty(pageable);
+            }
             if (status != null && !status.isBlank()) {
                 shipments = shipmentRepository.findByTransportCompanyIdAndStatus(companyId, status.toUpperCase(), pageable);
-            } else if (clientId != null) {
-                shipments = shipmentRepository.findByClientId(clientId, pageable);
-            } else if (driverId != null) {
-                shipments = shipmentRepository.findByDriverId(driverId, pageable);
             } else {
-                if (companyId != null) {
-                    shipments = shipmentRepository.findByTransportCompanyId(companyId, pageable);
-                } else {
-                    shipments = shipmentRepository.findAll(pageable);
-                }
+                shipments = shipmentRepository.findByTransportCompanyId(companyId, pageable);
             }
         }
-        
+
         return shipments.map(this::mapToDto);
     }
 
     @Transactional(readOnly = true)
     public ShipmentDto getShipmentById(Long id, String role, Long userId, Long companyId) {
         Shipment shipment;
-        
-        if ("CLIENT".equals(role) || "ROLE_CLIENT".equals(role)) {
+        String normalizedRole = role != null && role.startsWith("ROLE_") ? role.substring(5) : role;
+
+        if ("CLIENT".equals(normalizedRole)) {
             shipment = shipmentRepository.findByIdAndClientId(id, userId)
                     .orElseThrow(() -> new BusinessException("Access Denied: You do not own this shipment", HttpStatus.FORBIDDEN));
-        } else if ("DRIVER".equals(role) || "ROLE_DRIVER".equals(role)) {
+        } else if ("DRIVER".equals(normalizedRole)) {
             shipment = shipmentRepository.findByIdAndDriverId(id, userId)
                     .orElseThrow(() -> new BusinessException("Access Denied: You are not assigned to this shipment", HttpStatus.FORBIDDEN));
         } else {
             shipment = shipmentRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Shipment", "id", id));
+            if (companyId == null || !companyId.equals(shipment.getTransportCompanyId())) {
+                throw new BusinessException("Access Denied: Shipment belongs to another company", HttpStatus.FORBIDDEN);
+            }
         }
-        
+
         return mapToDto(shipment);
     }
 
@@ -125,7 +125,12 @@ public class ShipmentService {
     public ShipmentDto assignShipment(Long id, Long vehicleId, Long driverId, Long managerCompanyId) {
         Shipment shipment = shipmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment", "id", id));
-                
+
+        if (managerCompanyId != null && shipment.getTransportCompanyId() != null
+                && !managerCompanyId.equals(shipment.getTransportCompanyId())) {
+            throw new BusinessException("Shipment does not belong to your company", HttpStatus.FORBIDDEN);
+        }
+
         if (!"REQUESTED".equals(shipment.getStatus())) {
             throw new BusinessException("Only REQUESTED shipments can be assigned", HttpStatus.BAD_REQUEST);
         }
@@ -176,8 +181,25 @@ public class ShipmentService {
      */
     @Transactional
     public ShipmentDto verifyQrToken(Long shipmentId, String token) {
+        return verifyQrToken(shipmentId, token, null, null, null);
+    }
+
+    @Transactional
+    public ShipmentDto verifyQrToken(Long shipmentId, String token, String role, Long userId, Long companyId) {
         Shipment shipment = shipmentRepository.findById(shipmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Shipment", "id", shipmentId));
+
+        if (role != null) {
+            String normalizedRole = role.startsWith("ROLE_") ? role.substring(5) : role;
+            if ("CLIENT".equals(normalizedRole) && !java.util.Objects.equals(userId, shipment.getClientId())) {
+                throw new BusinessException("Access Denied: You do not own this shipment", HttpStatus.FORBIDDEN);
+            } else if ("DRIVER".equals(normalizedRole) && !java.util.Objects.equals(userId, shipment.getDriverId())) {
+                throw new BusinessException("Access Denied: You are not assigned to this shipment", HttpStatus.FORBIDDEN);
+            } else if ("MANAGER".equals(normalizedRole)
+                    && (companyId == null || !companyId.equals(shipment.getTransportCompanyId()))) {
+                throw new BusinessException("Access Denied: Shipment belongs to another company", HttpStatus.FORBIDDEN);
+            }
+        }
         
         if (shipment.getQrToken() == null || !shipment.getQrToken().equals(token)) {
             throw new BusinessException("Invalid or expired QR token", HttpStatus.FORBIDDEN);
@@ -193,18 +215,28 @@ public class ShipmentService {
 
     @Transactional
     public ShipmentDto updateStatus(Long id, String newStatus, com.fleetvane.shipment.dto.ProofOfDeliveryRequest pod, String role, Long userId) {
+        return updateStatus(id, newStatus, pod, role, userId, null);
+    }
+
+    @Transactional
+    public ShipmentDto updateStatus(Long id, String newStatus, com.fleetvane.shipment.dto.ProofOfDeliveryRequest pod, String role, Long userId, Long companyId) {
         Shipment shipment;
-        
-        if ("CLIENT".equals(role) || "ROLE_CLIENT".equals(role)) {
+        String normalizedRole = role != null && role.startsWith("ROLE_") ? role.substring(5) : role;
+
+        if ("CLIENT".equals(normalizedRole)) {
             shipment = shipmentRepository.findByIdAndClientId(id, userId)
                     .orElseThrow(() -> new BusinessException("Access Denied", HttpStatus.FORBIDDEN));
-        } else if ("DRIVER".equals(role) || "ROLE_DRIVER".equals(role)) {
+        } else if ("DRIVER".equals(normalizedRole)) {
             shipment = shipmentRepository.findByIdAndDriverId(id, userId)
                     .orElseThrow(() -> new BusinessException("Access Denied", HttpStatus.FORBIDDEN));
         } else {
             shipment = shipmentRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Shipment", "id", id));
+            if (companyId != null && !companyId.equals(shipment.getTransportCompanyId())) {
+                throw new BusinessException("Access Denied: Shipment belongs to another company", HttpStatus.FORBIDDEN);
+            }
         }
+        role = normalizedRole;
         
         newStatus = newStatus.toUpperCase();
         String currentStatus = shipment.getStatus();

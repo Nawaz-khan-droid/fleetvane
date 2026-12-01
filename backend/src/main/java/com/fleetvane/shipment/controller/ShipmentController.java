@@ -31,6 +31,14 @@ public class ShipmentController {
     public record UpdateStatusRequest(String status, ProofOfDeliveryRequest pod) {}
     public record AssignRequest(Long vehicleId, Long driverId) {}
 
+    private String extractRole(Authentication auth) {
+        return auth.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .map(a -> a.startsWith("ROLE_") ? a.substring(5) : a)
+                .findFirst()
+                .orElse("");
+    }
+
     @GetMapping
     public Page<ShipmentDto> getShipments(
             Pageable pageable,
@@ -38,19 +46,20 @@ public class ShipmentController {
             @RequestParam(required = false) Long clientId,
             @RequestParam(required = false) Long driverId,
             Authentication auth) {
-        String role = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).findFirst().orElse("");
+        String role = extractRole(auth);
         Long userId = Long.parseLong(auth.getName());
         return shipmentService.getAllShipments(pageable, status, clientId, driverId, role, userId, getCurrentCompanyId(auth));
     }
 
     @GetMapping("/{id}")
     public ShipmentDto getShipment(@PathVariable Long id, Authentication auth) {
-        String role = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).findFirst().orElse("");
+        String role = extractRole(auth);
         Long userId = Long.parseLong(auth.getName());
         return shipmentService.getShipmentById(id, role, userId, getCurrentCompanyId(auth));
     }
 
     @PostMapping({"", "/create"})
+    @PreAuthorize("hasAnyAuthority('CLIENT', 'MANAGER', 'ADMIN', 'ROLE_CLIENT', 'ROLE_MANAGER', 'ROLE_ADMIN')")
     public ShipmentDto createShipment(@RequestBody CreateShipmentRequest request, Authentication auth) {
         Long clientId = Long.parseLong(auth.getName());
         return shipmentService.createShipment(request, clientId);
@@ -64,9 +73,9 @@ public class ShipmentController {
 
     @PutMapping("/{id}/status")
     public ShipmentDto updateStatus(@PathVariable Long id, @RequestBody UpdateStatusRequest request, Authentication auth) {
-        String role = auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).findFirst().orElse("");
+        String role = extractRole(auth);
         Long userId = Long.parseLong(auth.getName());
-        return shipmentService.updateStatus(id, request.status(), request.pod(), role, userId);
+        return shipmentService.updateStatus(id, request.status(), request.pod(), role, userId, getCurrentCompanyId(auth));
     }
 
     /**
@@ -74,11 +83,13 @@ public class ShipmentController {
      * Used by the driver (at pickup location) and can be scanned by client to verify driver identity.
      */
     @PostMapping("/{id}/qr/verify")
-    public ShipmentDto verifyQrToken(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
+    public ShipmentDto verifyQrToken(@PathVariable Long id, @RequestBody java.util.Map<String, String> body, Authentication auth) {
         String token = body.get("token");
         if (token == null || token.isBlank()) {
             throw new com.fleetvane.shared.exception.BusinessException("QR token is required", org.springframework.http.HttpStatus.BAD_REQUEST);
         }
-        return shipmentService.verifyQrToken(id, token);
+        String role = extractRole(auth);
+        Long userId = Long.parseLong(auth.getName());
+        return shipmentService.verifyQrToken(id, token, role, userId, getCurrentCompanyId(auth));
     }
 }
