@@ -47,24 +47,27 @@ export default function DriverProfile() {
 
     const headers = { Authorization: `Bearer ${token}` };
 
-    fetchWithAuth('/api/drivers', { headers })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((raw) => {
-        const list = normalizePageResponse<any>(raw).items;
-        const myId = user?.userId || (user as any)?.id;
-        const me = list.find((d: any) => d.id === myId || d.userId === myId || d.driverProfile?.userId === myId);
-        if (me?.driverProfile) {
-          setDriverInfo({
-            licenseNumber: me.driverProfile.licenseNumber || 'N/A',
-            vehiclePlate: me.driverProfile.vehicle?.plateNumber || 'Not Assigned',
-            vehicleModel: me.driverProfile.vehicle?.model || 'Not Assigned',
-            isAvailable: me.driverProfile.isAvailable ?? true,
-          });
+    Promise.all([
+      fetchWithAuth('/api/drivers/me', { headers }),
+      fetchWithAuth('/api/vehicles/me', { headers }).catch(() => null),
+    ])
+      .then(async ([profileRes, vehicleRes]) => {
+        if (!profileRes.ok) return;
+        const me = await profileRes.json();
+        let myVehicle: any = null;
+        if (vehicleRes && vehicleRes.ok && vehicleRes.status !== 204) {
+          myVehicle = await vehicleRes.json().catch(() => null);
         }
+        setDriverInfo({
+          licenseNumber: me?.licenseNumber || 'N/A',
+          vehiclePlate: myVehicle?.plateNumber || (me?.vehicleId ? `Vehicle #${me.vehicleId}` : 'Not Assigned'),
+          vehicleModel: myVehicle?.model || 'Not Assigned',
+          isAvailable: me?.isAvailable ?? true,
+        });
       })
       .catch(() => {})
       .finally(() => setDriverLoading(false));
-  }, [user?.userId, user?.id, authState.token]);
+  }, [authState.token]);
 
   useEffect(() => {
     const token = authState.token;

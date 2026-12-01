@@ -101,59 +101,52 @@ export default function DriverDashboard() {
   const [shipment, setShipment] = useState<Shipment | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // ── Fetch driver profile, vehicles, and shipments ──────
+  // ── Fetch driver profile, assigned vehicle, and shipments ──────
   useEffect(() => {
     if (!authState.token) return;
     (async () => {
       try {
         const headers = { Authorization: `Bearer ${authState.token}` };
-
-        // Fetch driver profile
-        const driversRes = await fetchWithAuth('/api/drivers', { headers });
-        if (!driversRes.ok) throw new Error('Failed to fetch drivers');
-        const rawDrivers = await driversRes.json();
-        const driversData: DriverWithProfile[] = normalizePageResponse<DriverWithProfile>(rawDrivers).items;
         const myUserId = authState.user?.userId || (authState.user as any)?.id;
-        const me = driversData.find((d: any) => d.id === myUserId || d.userId === myUserId || d.driverProfile?.userId === myUserId);
-        setDriverProfile(me || null);
 
-        // Fetch all vehicles and shipments
-        const [vehiclesRes, shipmentsRes] = await Promise.all([
-          fetchWithAuth('/api/vehicles', { headers }),
+        const [profileRes, vehicleRes, shipmentsRes] = await Promise.all([
+          fetchWithAuth('/api/drivers/me', { headers }),
+          fetchWithAuth('/api/vehicles/me', { headers }),
           fetchWithAuth('/api/shipments?size=50', { headers }),
         ]);
 
-        if (!vehiclesRes.ok || !shipmentsRes.ok) {
-          throw new Error('HTTP Error during fetch');
+        if (!shipmentsRes.ok) {
+          throw new Error('HTTP Error during shipment fetch');
         }
 
-        const rawVehicles = await vehiclesRes.json();
+        if (profileRes.ok) {
+          const me = await profileRes.json();
+          setDriverProfile(me);
+        }
+
+        let myVehicle: Vehicle | null = null;
+        if (vehicleRes.ok && vehicleRes.status !== 204) {
+          myVehicle = await vehicleRes.json();
+          setVehicle(myVehicle);
+        }
+
         const rawShipments = await shipmentsRes.json();
-
-        const vPage = normalizePageResponse<Vehicle>(rawVehicles);
         const sPage = normalizePageResponse<Shipment>(rawShipments);
-
-        const vehiclesData = vPage.items;
         const shipmentsData = sPage.items;
 
-        // Find assignment: driver profile has vehicleId
-        const assignedVehicleId = me?.driverProfile?.vehicleId;
-        if (assignedVehicleId) {
-          const assignedVehicle = vehiclesData.find((v) => v.id === assignedVehicleId);
-          setVehicle(assignedVehicle || null);
-
-          // Find active shipment for this driver
-          const activeShipment = shipmentsData.find(
-            (s) =>
-              s.driverId === String(myUserId) &&
-              (s.status === 'ASSIGNED' ||
-               s.status === 'EN_ROUTE_TO_PICKUP' ||
-               s.status === 'AT_PICKUP' ||
-               s.status === 'DISPATCHED' ||
-               s.status === 'IN_TRANSIT' ||
-               s.status === 'ARRIVED')
-          );
-          setShipment(activeShipment || null);
+        const activeShipment = shipmentsData.find(
+          (s) =>
+            String(s.driverId) === String(myUserId) &&
+            (s.status === 'ASSIGNED' ||
+             s.status === 'EN_ROUTE_TO_PICKUP' ||
+             s.status === 'AT_PICKUP' ||
+             s.status === 'DISPATCHED' ||
+             s.status === 'IN_TRANSIT' ||
+             s.status === 'ARRIVED')
+        );
+        setShipment(activeShipment || null);
+        if (!myVehicle && activeShipment?.vehicle) {
+          setVehicle(activeShipment.vehicle);
         }
       } catch {
         toast.error('An error occurred');

@@ -30,7 +30,8 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 }
 
 import { loadGoogleMaps, getLeafletTileUrl, getLeafletAttribution } from '@/lib/maps';
-import { fetchRoadRoute } from '@/lib/directions';
+import { fetchRouteWithTraffic } from '@/lib/directions';
+import { renderGoogleCorridor, renderLeafletCorridor } from '@/lib/mapCorridor';
 import { useRouter } from '@/context/RouterContext';
 import t from '@/locales/en.json';
 import type { Shipment, Vehicle, DriverWithProfile } from '@/types';
@@ -200,6 +201,8 @@ export default function DriverRoute() {
   const { resolvedTheme } = useTheme();
   const tileLayerRef = useRef<any>(null);
   const mapRef = useRef<any>(null);
+  const routePolylineRef = useRef<any>(null);
+  const driverMarkerRef = useRef<any>(null);
 
   const handlePodSubmit = async (podData: any) => {
     if (!shipment) return;
@@ -280,41 +283,42 @@ export default function DriverRoute() {
     }
   };
 
-  // ── Fetch driver data ──────────────────────────────────
+  // ── Fetch driver data (using Driver-accessible /me & /shipments endpoints) ──
   useEffect(() => {
     if (!authState.token) return;
     (async () => {
       try {
         const headers = { Authorization: `Bearer ${authState.token}` };
+        const myUserId = authState.user?.userId || (authState.user as any)?.id;
 
-        const [vehiclesRes, shipmentsRes] = await Promise.all([
-          fetchWithAuth('/api/vehicles', { headers }),
-          fetchWithAuth('/api/shipments?clientId=all', { headers }), // Or driver endpoint
+        const [vehicleRes, shipmentsRes] = await Promise.all([
+          fetchWithAuth('/api/vehicles/me', { headers }),
+          fetchWithAuth('/api/shipments?size=50', { headers }),
         ]);
 
-        if (!vehiclesRes.ok || !shipmentsRes.ok) {
+        if (!shipmentsRes.ok) {
           throw new Error('HTTP Error during fetch');
         }
 
-        const rawVehicles = await vehiclesRes.json();
-        const rawShipments = await shipmentsRes.json();
-
-        const vPage = normalizePageResponse<Vehicle>(rawVehicles);
-        const sPage = normalizePageResponse<Shipment>(rawShipments);
-        
-        const vehiclesData = vPage.items;
-        const shipmentsData = sPage.items;
-
-        const myAssignedVehicle = vehiclesData.find((v) =>
-          v.driverProfiles?.some((dp) => dp.user.id === authState.user?.userId)
-        );
-        if (myAssignedVehicle) {
+        if (vehicleRes.ok && vehicleRes.status !== 204) {
+          const myAssignedVehicle = await vehicleRes.json();
           setVehicle(myAssignedVehicle);
         }
 
-        const myShipment = shipmentsData.find((s) => s.driverId === authState.user?.userId);
+        const rawShipments = await shipmentsRes.json();
+        const sPage = normalizePageResponse<Shipment>(rawShipments);
+        const shipmentsData = sPage.items;
+
+        const activeStatuses = ['ASSIGNED', 'EN_ROUTE_TO_PICKUP', 'AT_PICKUP', 'DISPATCHED', 'IN_TRANSIT', 'ARRIVED'];
+        const myShipment =
+          shipmentsData.find((s) => String(s.driverId) === String(myUserId) && activeStatuses.includes(s.status)) ||
+          shipmentsData.find((s) => String(s.driverId) === String(myUserId));
+
         if (myShipment) {
           setShipment(myShipment);
+          if (myShipment.vehicle) {
+            setVehicle((prev) => prev || myShipment.vehicle || null);
+          }
         }
       } catch (err: any) {
         if (err instanceof ApiContractError) {
@@ -326,6 +330,31 @@ export default function DriverRoute() {
         setLoading(false);
       }
     })();
+
+    // Poll assigned vehicle location every 10s so driver map marker tracks real Traccar GPS pings smoothly
+    const pollInterval = setInterval(async () => {
+      try {
+        const vRes = await fetchWithAuth('/api/vehicles/me', {
+          headers: { Authorization: `Bearer ${authState.token}` },
+        });
+        if (vRes.ok && vRes.status !== 204) {
+          const updatedVehicle: Vehicle = await vRes.json();
+          setVehicle(updatedVehicle);
+          if (
+            driverMarkerRef.current &&
+            updatedVehicle.lat != null &&
+            updatedVehicle.lng != null &&
+            !(updatedVehicle.lat === 0 && updatedVehicle.lng === 0)
+          ) {
+            driverMarkerRef.current.setLatLng([updatedVehicle.lat, updatedVehicle.lng]);
+          }
+        }
+      } catch {
+        // ignore transient poll failure
+      }
+    }, 10000);
+
+    return () => clearInterval(pollInterval);
   }, [authState.token, authState.user?.userId]);
 
   // Forward real driver GPS fixes to the tracking API while an assigned trip is active.
@@ -384,23 +413,28 @@ export default function DriverRoute() {
   const currentProviderRef = useRef<'leaflet' | 'google' | null>(null);
 
   useEffect(() => {
-    if (loading || !shipment || !mapReady) return;
+    if (loading || !shipment?.id || !mapReady) return;
     if (currentProviderRef.current === mapProvider) return;
 
+    const rawPickupLat = shipment.pickupLatitude ?? shipment.originLat;
+    const rawPickupLng = shipment.pickupLongitude ?? shipment.originLng;
+    const rawDestLat = shipment.deliveryLatitude ?? shipment.destinationLat;
+    const rawDestLng = shipment.deliveryLongitude ?? shipment.destinationLng;
+
     const hasRouteCoords =
-      shipment.originLat != null &&
-      shipment.originLng != null &&
-      shipment.destinationLat != null &&
-      shipment.destinationLng != null;
+      rawPickupLat != null &&
+      rawPickupLng != null &&
+      rawDestLat != null &&
+      rawDestLng != null;
     if (!hasRouteCoords) return;
 
     const originCoords: [number, number] = [
-      shipment.originLat as number,
-      shipment.originLng as number,
+      rawPickupLat as number,
+      rawPickupLng as number,
     ];
     const destCoords: [number, number] = [
-      shipment.destinationLat as number,
-      shipment.destinationLng as number,
+      rawDestLat as number,
+      rawDestLng as number,
     ];
 
     let mapInstance: any;
@@ -452,14 +486,25 @@ export default function DriverRoute() {
           .addTo(mapInstance)
           .bindPopup(`<b>${t.driver.destination}</b><br/>${shipment.destinationAddress}`);
 
-        const roadPoints = await fetchRoadRoute(originCoords, destCoords);
+        const corridor = await fetchRouteWithTraffic(originCoords, destCoords, false);
+        const roadPoints = corridor.coordinates;
         if (isCancelled) return;
 
-        const polyline = L.polyline(roadPoints, {
-          color: '#059669',
-          weight: 5,
-          opacity: 0.85,
-        }).addTo(mapInstance);
+        if (routePolylineRef.current && mapInstance.hasLayer?.(routePolylineRef.current)) {
+          mapInstance.removeLayer(routePolylineRef.current);
+        }
+        const polyline = renderLeafletCorridor(L, mapInstance, roadPoints, corridor.trafficIntervals);
+        routePolylineRef.current = polyline;
+
+        if (vehicle?.lat != null && vehicle?.lng != null && !(vehicle.lat === 0 && vehicle.lng === 0)) {
+          const vehicleIcon = L.divIcon({
+            className: 'driver-live-marker',
+            html: '<div style="width:28px;height:28px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;">🚚</div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          });
+          driverMarkerRef.current = L.marker([vehicle.lat, vehicle.lng], { icon: vehicleIcon }).addTo(mapInstance);
+        }
 
         mapInstance.fitBounds(polyline.getBounds(), { padding: [50, 50] });
         currentProviderRef.current = 'leaflet';
@@ -492,21 +537,23 @@ export default function DriverRoute() {
           new AdvancedMarkerElement({ map: mapInstance, position: originLatLng, title: shipment.originAddress });
           new AdvancedMarkerElement({ map: mapInstance, position: destLatLng, title: shipment.destinationAddress });
 
-          const roadPoints = await fetchRoadRoute(originCoords, destCoords);
+          const corridor = await fetchRouteWithTraffic(originCoords, destCoords, false);
+          const roadPoints = corridor.coordinates;
           if (isCancelled) return;
-          const roadPath = roadPoints.map(([lat, lng]) => ({ lat, lng }));
 
-          new window.google.maps.Polyline({
-            path: roadPath,
-            geodesic: true,
-            strokeColor: '#059669',
-            strokeOpacity: 0.85,
-            strokeWeight: 5,
-            map: mapInstance,
-          });
+          if (Array.isArray(routePolylineRef.current)) {
+            routePolylineRef.current.forEach((p: any) => p?.setMap?.(null));
+          }
+          routePolylineRef.current = renderGoogleCorridor(
+            mapInstance,
+            roadPoints,
+            corridor.trafficIntervals
+          );
 
           const bounds = new google.maps.LatLngBounds();
           roadPoints.forEach(([lat, lng]) => bounds.extend({ lat, lng }));
+          bounds.extend(originLatLng);
+          bounds.extend(destLatLng);
           mapInstance.fitBounds(bounds, 50);
 
           currentProviderRef.current = 'google';
@@ -522,14 +569,21 @@ export default function DriverRoute() {
     return () => {
       isCancelled = true;
       if (currentProviderRef.current === 'leaflet') {
+        routePolylineRef.current?.remove?.();
+        routePolylineRef.current = null;
+        driverMarkerRef.current?.remove?.();
+        driverMarkerRef.current = null;
         tileLayerRef.current?.remove();
         tileLayerRef.current = null;
         mapInstance?.remove();
+      } else if (Array.isArray(routePolylineRef.current)) {
+        routePolylineRef.current.forEach((p: any) => p?.setMap?.(null));
+        routePolylineRef.current = null;
       }
       mapRef.current = null;
       currentProviderRef.current = null;
     };
-  }, [loading, shipment, mapReady, mapProvider]);
+  }, [loading, shipment?.id, mapReady, mapProvider]);
 
   // Dynamic Leaflet tile layer swap on theme change
   useEffect(() => {
@@ -557,8 +611,11 @@ export default function DriverRoute() {
     };
   }, [resolvedTheme, mapProvider]);
 
-  // ── Trip toggle handler ────────────────────────────────
+  // ── Trip toggle handler (demo accounts only) ────────────
+  const isDemoAccount = authState.user?.isDemo === true;
+
   const handleTripToggle = async () => {
+    if (!isDemoAccount) return;
     const newState = !isSimulating;
     try {
       const res = await fetchWithAuth('/api/simulation', {
@@ -627,7 +684,7 @@ export default function DriverRoute() {
 
       {/* Map Container */}
       <div className="flex-1 w-full bg-slate-100 dark:bg-slate-800 relative z-0">
-        {shipment && shipment.originLat != null && shipment.destinationLat != null ? (
+        {shipment && (shipment.pickupLatitude ?? shipment.originLat) != null && (shipment.deliveryLatitude ?? shipment.destinationLat) != null ? (
           <div
             ref={() => setMapReady(true)}
             id="driver-route-map"
@@ -683,7 +740,7 @@ export default function DriverRoute() {
               </div>
             </div>
 
-            {authState.user?.companyId === 1 && (
+            {isDemoAccount && (
               <button
                 onClick={handleTripToggle}
                 className={`w-full py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors ${
