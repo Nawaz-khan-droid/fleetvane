@@ -13,6 +13,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: false,
+  experimental: {
+    agentUpgrade: "security",
+  },
   turbopack: {
     root: __dirname,
   },
