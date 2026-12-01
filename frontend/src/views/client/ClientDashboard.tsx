@@ -99,6 +99,7 @@ export default function ClientDashboard() {
   const [category, setCategory] = useState('General Goods');
   const [description, setDescription] = useState('');
   const [transportCompanyId, setTransportCompanyId] = useState<string>('');
+  const [companySearch, setCompanySearch] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -405,6 +406,13 @@ export default function ClientDashboard() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Transport Provider *</label>
+                <input
+                  type="text"
+                  placeholder="Search fleet companies by name..."
+                  value={companySearch}
+                  onChange={(e) => setCompanySearch(e.target.value)}
+                  className="w-full mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                />
                 <select
                   value={transportCompanyId}
                   onChange={(e) => setTransportCompanyId(e.target.value)}
@@ -412,9 +420,14 @@ export default function ClientDashboard() {
                   required
                 >
                   <option value="" disabled>Select a provider</option>
-                  {transportCompanies.map(comp => (
-                    <option key={comp.id} value={comp.id}>{comp.name}</option>
-                  ))}
+                  {transportCompanies
+                    .filter((comp) =>
+                      !companySearch.trim() ||
+                      comp.name.toLowerCase().includes(companySearch.trim().toLowerCase())
+                    )
+                    .map((comp) => (
+                      <option key={comp.id} value={comp.id}>{comp.name}</option>
+                    ))}
                 </select>
               </div>
               

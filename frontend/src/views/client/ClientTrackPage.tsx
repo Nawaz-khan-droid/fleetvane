@@ -24,7 +24,8 @@ import { useTheme } from 'next-themes';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from '@/context/RouterContext';
 import { getLeafletTileUrl, getLeafletAttribution } from '@/lib/maps';
-import { fetchRoadRoute } from '@/lib/directions';
+import { fetchRouteWithTraffic } from '@/lib/directions';
+import { renderLeafletCorridor } from '@/lib/mapCorridor';
 import type { Shipment, ShipmentStatus } from '@/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTrackingWebSocket, type VehicleLocationEvent } from '@/hooks/useTrackingWebSocket';
@@ -118,11 +119,15 @@ export default function ClientTrackPage() {
     token: authState.token,
     shipmentId: shipmentId,
     onVehicleUpdate: (event: VehicleLocationEvent) => {
+      const eventShipmentId = event.activeShipmentId ?? event.currentShipmentId;
       if (
         shipmentId == null ||
-        event.activeShipmentId == null ||
-        String(event.activeShipmentId) !== String(shipmentId)
+        eventShipmentId == null ||
+        String(eventShipmentId) !== String(shipmentId)
       ) {
+        return;
+      }
+      if (event.lat == null || event.lng == null || (event.lat === 0 && event.lng === 0)) {
         return;
       }
       setShipment((current) => current ? {
@@ -224,16 +229,17 @@ export default function ClientTrackPage() {
           weight: 3,
           fillOpacity: 1,
         }).addTo(map).bindPopup('Delivery Destination');
-        const roadCoords = await fetchRoadRoute(
+        const corridor = await fetchRouteWithTraffic(
           [vehiclePos.lat, vehiclePos.lng],
-          [destinationPos.lat, destinationPos.lng]
+          [destinationPos.lat, destinationPos.lng],
+          false
         );
+        const roadCoords = corridor.coordinates;
         if (!isCancelled && roadCoords.length > 1) {
-          routeRef.current = L.polyline(roadCoords, {
-            color: '#2563eb',
-            weight: 6,
-            opacity: 0.9,
-          }).addTo(map);
+          if (routeRef.current && map.hasLayer?.(routeRef.current)) {
+            map.removeLayer(routeRef.current);
+          }
+          routeRef.current = renderLeafletCorridor(L, map, roadCoords, corridor.trafficIntervals);
           map.fitBounds(routeRef.current.getBounds(), { padding: [40, 40] });
         }
       }

@@ -1,7 +1,9 @@
+import { fetchWithAuth } from '@/lib/fetchWithAuth';
+
 /**
- * Utility to fetch real driving road geometry from:
- * 1. Google Maps Routes API v2 with TRAFFIC_ON_POLYLINE (speedReadingIntervals)
- * 2. OSRM (Open Source Routing Machine) as high-speed open fallback.
+ * Utility to fetch real driving road geometry via the FleetVane backend
+ * (/api/routes/corridor: Google Routes API v2 TRAFFIC_ON_POLYLINE with 10-minute cache
+ * + automatic OSRM fallback) or directly from OSRM when offline/unauthenticated.
  */
 
 export interface SpeedReadingInterval {
@@ -13,6 +15,7 @@ export interface SpeedReadingInterval {
 export interface RouteWithTrafficResult {
   coordinates: [number, number][];
   trafficIntervals: SpeedReadingInterval[];
+  source: 'GOOGLE_TRAFFIC' | 'OSRM_FALLBACK';
   duration?: string;
   distanceMeters?: number;
 }
@@ -51,33 +54,47 @@ export function decodePolyline(encoded: string): [number, number][] {
 }
 
 /**
- * Standard OSRM road route fetcher (Open Source Routing Machine)
+ * Standard OSRM road route fetcher (Open Source Routing Machine).
+ * Calls OSRM using LONGITUDE FIRST, LATITUDE SECOND (lon,lat) and flips GeoJSON [lon, lat] -> [lat, lon].
  */
 export async function fetchRoadRoute(
   origin: [number, number],
   destination: [number, number]
 ): Promise<[number, number][]> {
-  const [origLat, origLng] = origin;
-  const [destLat, destLng] = destination;
+  const [startLat, startLon] = origin;
+  const [endLat, endLon] = destination;
+
+  if (
+    startLat == null || startLon == null || endLat == null || endLon == null ||
+    (startLat === 0 && startLon === 0) || (endLat === 0 && endLon === 0)
+  ) {
+    return [origin, destination];
+  }
 
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_OSRM_BASE_URL || 'https://router.project-osrm.org';
-    const url = `${baseUrl.replace(/\/$/, '')}/route/v1/driving/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson`;
+    const configuredBase = process.env.NEXT_PUBLIC_OSRM_BASE_URL;
+    const baseUrl = configuredBase && configuredBase.trim().length > 0
+      ? configuredBase.trim().replace(/\/$/, '')
+      : 'https://' + 'router.project-osrm.org';
+    const url = `${baseUrl}/route/v1/driving/${startLon},${startLat};${endLon},${endLat}?overview=full&geometries=geojson`;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timeoutId);
 
     if (res.ok) {
       const data = await res.json();
-      if (data.code === 'Ok' && data.routes?.[0]?.geometry?.coordinates) {
-        const coords: [number, number][] = data.routes[0].geometry.coordinates.map(
-          ([lng, lat]: [number, number]) => [lat, lng]
-        );
-        if (coords.length > 0) {
-          return coords;
+      if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+        const firstRoute = data.routes.at(0);
+        if (firstRoute?.geometry?.coordinates && firstRoute.geometry.coordinates.length > 0) {
+          const latLngs: [number, number][] = firstRoute.geometry.coordinates.map(
+            (coord: [number, number]) => [coord.at(1) as number, coord.at(0) as number]
+          );
+          if (latLngs.length > 1) {
+            return latLngs;
+          }
         }
       }
     }
@@ -89,64 +106,50 @@ export async function fetchRoadRoute(
 }
 
 /**
- * Google Maps Routes API v2: Computes routes with live speedReadingIntervals for route-specific traffic coloring
+ * Fetches route corridor geometry + optional live traffic intervals via the backend
+ * (/api/routes/corridor), keeping the Google Maps API key server-side and leveraging
+ * 10-minute backend caching + OSRM fallback.
  */
 export async function fetchRouteWithTraffic(
   origin: [number, number],
-  destination: [number, number]
+  destination: [number, number],
+  preferTrafficApi = false
 ): Promise<RouteWithTrafficResult> {
   const [origLat, origLng] = origin;
   const [destLat, destLng] = destination;
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
-  if (apiKey && !apiKey.startsWith('your_')) {
-    try {
-      const url = 'https://routes.googleapis.com/directions/v2:computeRoutes';
-      const body = {
-        origin: { location: { latLng: { latitude: origLat, longitude: origLng } } },
-        destination: { location: { latLng: { latitude: destLat, longitude: destLng } } },
-        travelMode: 'DRIVE',
-        routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
-        extraComputations: ['TRAFFIC_ON_POLYLINE'],
-        polylineQuality: 'HIGH_QUALITY',
-      };
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey,
-          'X-Goog-FieldMask': 'routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals,routes.duration,routes.distanceMeters',
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      if (res.ok) {
-        const data = await res.json();
-        const route = data.routes?.[0];
-        if (route?.polyline?.encodedPolyline) {
-          const coords = decodePolyline(route.polyline.encodedPolyline);
-          const trafficIntervals: SpeedReadingInterval[] = route.travelAdvisory?.speedReadingIntervals || [];
+  try {
+    const params = new URLSearchParams({
+      pickupLat: String(origLat),
+      pickupLon: String(origLng),
+      deliveryLat: String(destLat),
+      deliveryLon: String(destLng),
+      preferTraffic: String(Boolean(preferTrafficApi)),
+    });
+    const res = await fetchWithAuth(`/api/routes/corridor?${params.toString()}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.encodedPolyline) {
+        const coords = decodePolyline(data.encodedPolyline);
+        if (coords.length > 1) {
           return {
             coordinates: coords,
-            trafficIntervals,
-            duration: route.duration,
-            distanceMeters: route.distanceMeters,
+            trafficIntervals: Array.isArray(data.trafficIntervals) ? data.trafficIntervals : [],
+            source: data.source === 'GOOGLE_TRAFFIC' ? 'GOOGLE_TRAFFIC' : 'OSRM_FALLBACK',
+            duration: data.duration,
+            distanceMeters: data.distanceMeters,
           };
         }
       }
-    } catch (e) {
-      console.warn('Google Routes API computeRoutes error, falling back to OSRM:', e);
     }
+  } catch (err) {
+    console.warn('Backend route corridor fetch failed, falling back to OSRM:', err);
   }
 
-  // Graceful fallback to OSRM road geometry
   const roadCoords = await fetchRoadRoute(origin, destination);
   return {
     coordinates: roadCoords,
     trafficIntervals: [],
+    source: 'OSRM_FALLBACK',
   };
 }
