@@ -10,6 +10,8 @@ import com.fleetvane.shipment.entity.Shipment;
 import com.fleetvane.shipment.repository.ShipmentRepository;
 import com.fleetvane.shared.entity.Company;
 import com.fleetvane.shared.repository.CompanyRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
@@ -23,6 +25,10 @@ import java.util.List;
 @Component
 @Profile({"dev", "demo"})
 public class DataInitializer implements CommandLineRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
+    private static final String DEMO_TRANSPORT_COMPANY_NAME = "Demo Transport Logistics";
+    private static final String DEMO_SHIPPER_COMPANY_NAME = "Acme Corp";
 
     private final UserRepository userRepository;
     private final VehicleRepository vehicleRepository;
@@ -65,81 +71,63 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        seedUsers();
-        seedVehicles();
+        Company transportCompany = resolveOrCreateDemoCompany(DEMO_TRANSPORT_COMPANY_NAME, "TRANSPORT");
+        Company shipperCompany = resolveOrCreateDemoCompany(DEMO_SHIPPER_COMPANY_NAME, "SHIPPER");
+        seedUsers(transportCompany.getId(), shipperCompany.getId());
+        seedVehicles(transportCompany.getId());
         seedDrivers();
-        seedShipments();
-        synchronizeActiveAssignments();
+        seedShipments(transportCompany.getId());
+        synchronizeActiveAssignments(transportCompany.getId());
+        log.info("=================================================================");
+        log.info("FleetVane Pre-Seeded Demo Accounts Ready (isDemo = true):");
+        log.info("  Fleet Manager     : {} / {}", managerEmail, managerPassword);
+        log.info("  Driver            : driver1@fleetvane.com / Driver123!");
+        log.info("  Client/Dispatcher : {} / {}", clientEmail, clientPassword);
+        log.info("  Admin             : {} / {}", adminEmail, adminPassword);
+        log.info("=================================================================");
     }
 
-    private void seedUsers() {
-        Company transportCompany;
-        Company shipperCompany;
+    private Company resolveOrCreateDemoCompany(String name, String type) {
+        Company company = companyRepository.findAll().stream()
+                .filter(c -> name.equalsIgnoreCase(c.getName()))
+                .findFirst()
+                .orElseGet(() -> new Company(name, type));
+        if (!company.isDemo() || company.getId() == null) {
+            company.setDemo(true);
+            company = companyRepository.save(company);
+        }
+        return company;
+    }
 
-        if (companyRepository.count() == 0) {
-            transportCompany = companyRepository.save(new Company("Demo Transport Logistics", "TRANSPORT"));
-            shipperCompany = companyRepository.save(new Company("Acme Corp", "SHIPPER"));
-        } else {
-            transportCompany = companyRepository.findByType("TRANSPORT").stream().findFirst().orElseGet(() -> companyRepository.save(new Company("Demo Transport Logistics", "TRANSPORT")));
-            shipperCompany = companyRepository.findByType("SHIPPER").stream().findFirst().orElseGet(() -> companyRepository.save(new Company("Acme Corp", "SHIPPER")));
+    private void upsertDemoUser(String email, String rawPassword, String name, String role, Long companyId) {
+        User user = userRepository.findByEmail(email).orElse(null);
+        boolean isNew = (user == null);
+        if (user == null) {
+            user = new User(email, passwordEncoder.encode(rawPassword), name, role);
+        } else if (user.getPasswordHash() == null || !passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+            user.setPasswordHash(passwordEncoder.encode(rawPassword));
         }
+        user.setName(name);
+        user.setRole(role);
+        user.setCompanyId(companyId);
+        user.setStatus("ACTIVE");
+        user.setDemo(true);
+        userRepository.save(user);
+    }
 
-        Long transportId = transportCompany.getId();
-        Long shipperId = shipperCompany.getId();
+    private void seedUsers(Long transportId, Long shipperId) {
+        upsertDemoUser(adminEmail, adminPassword, "System Administrator", "ADMIN", transportId);
+        upsertDemoUser(managerEmail, managerPassword, "Operations Manager", "MANAGER", transportId);
+        upsertDemoUser(clientEmail, clientPassword, "Demo Client", "CLIENT", shipperId);
 
-        if (userRepository.findByEmail(adminEmail).isEmpty()) {
-            User admin = new User(adminEmail, passwordEncoder.encode(adminPassword), "System Administrator", "ADMIN");
-            admin.setCompanyId(transportId);
-            admin.setStatus("ACTIVE");
-            userRepository.save(admin);
-        } else {
-            User admin = userRepository.findByEmail(adminEmail).get();
-            admin.setCompanyId(transportId);
-            admin.setStatus("ACTIVE");
-            userRepository.save(admin);
-        }
-        if (userRepository.findByEmail(managerEmail).isEmpty()) {
-            User manager = new User(managerEmail, passwordEncoder.encode(managerPassword), "Operations Manager", "MANAGER");
-            manager.setCompanyId(transportId);
-            manager.setStatus("ACTIVE");
-            userRepository.save(manager);
-        } else {
-            User manager = userRepository.findByEmail(managerEmail).get();
-            manager.setCompanyId(transportId);
-            manager.setStatus("ACTIVE");
-            userRepository.save(manager);
-        }
-        if (userRepository.findByEmail(clientEmail).isEmpty()) {
-            User client = new User(clientEmail, passwordEncoder.encode(clientPassword), "Demo Client", "CLIENT");
-            client.setCompanyId(shipperId);
-            client.setStatus("ACTIVE");
-            userRepository.save(client);
-        } else {
-            User client = userRepository.findByEmail(clientEmail).get();
-            client.setCompanyId(shipperId);
-            client.setStatus("ACTIVE");
-            userRepository.save(client);
-        }
         String[] driverEmails = {"driver1@fleetvane.com", "driver2@fleetvane.com", "driver3@fleetvane.com"};
         String[] driverNames = {"Rajesh Kumar", "Priya Sharma", "Amit Singh"};
         for (int i = 0; i < driverEmails.length; i++) {
-            if (userRepository.findByEmail(driverEmails[i]).isEmpty()) {
-                User driver = new User(driverEmails[i], passwordEncoder.encode("Driver123!"), driverNames[i], "DRIVER");
-                driver.setCompanyId(transportId);
-                driver.setStatus("ACTIVE");
-                userRepository.save(driver);
-            } else {
-                User driver = userRepository.findByEmail(driverEmails[i]).get();
-                driver.setCompanyId(transportId);
-                driver.setStatus("ACTIVE");
-                userRepository.save(driver);
-            }
+            upsertDemoUser(driverEmails[i], "Driver123!", driverNames[i], "DRIVER", transportId);
         }
     }
 
-    private void seedVehicles() {
-        Long transportId = companyRepository.findByType("TRANSPORT").stream().findFirst().map(Company::getId).orElse(1L);
-
+    private void seedVehicles(Long transportId) {
         // Ensure 5 demo vehicles exist with accurate MMR locations along their active consignment corridors
         createOrUpdateVehicle("MH-01-AB-1234", "TRUCK", "Tata Prima", 15000.0, 30.0, "DIESEL", "IN_USE", 19.0520, 72.9150, 45.0, 1L, transportId);
         createOrUpdateVehicle("MH-02-CD-5678", "VAN", "Tata Ace EV", 2000.0, 8.0, "ELECTRIC", "IN_USE", 19.0450, 72.8550, 90.0, 3L, transportId);
@@ -155,9 +143,17 @@ public class DataInitializer implements CommandLineRunner {
                 .findFirst()
                 .orElse(null);
 
+        boolean isNew = (v == null);
         if (v == null) {
             v = new Vehicle();
             v.setPlateNumber(plate);
+            v.setLat(lat);
+            v.setLng(lng);
+            v.setHeading(heading);
+        } else {
+            if (v.getLat() == null) v.setLat(lat);
+            if (v.getLng() == null) v.setLng(lng);
+            if (v.getHeading() == null) v.setHeading(heading);
         }
         v.setType(type);
         v.setModel(model);
@@ -167,10 +163,6 @@ public class DataInitializer implements CommandLineRunner {
         v.setCurrentVolumeM3(0.0);
         v.setFuelType(fuel);
         v.setStatus(status);
-        // Always anchor demo vehicles strictly to their active MMR corridor locations
-        v.setLat(lat);
-        v.setLng(lng);
-        v.setHeading(heading);
         v.setDepotId(depotId);
         v.setCompanyId(transportId);
         vehicleRepository.save(v);
@@ -199,35 +191,34 @@ public class DataInitializer implements CommandLineRunner {
                         profile.setLicenseNumber(licenses[i]);
                     }
                 }
+                profile.setCompanyId(user.getCompanyId());
                 driverProfileRepository.save(profile);
             }
         }
     }
 
-    private void seedShipments() {
+    private void seedShipments(Long transportId) {
         Long clientId = userRepository.findByEmail(clientEmail).map(User::getId).orElse(1L);
-        Long transportId = companyRepository.findByType("TRANSPORT").stream().findFirst().map(com.fleetvane.shared.entity.Company::getId).orElse(1L);
 
         List<Vehicle> vehicles = vehicleRepository.findAll().stream()
-                .filter(v -> v.getPlateNumber() != null && v.getPlateNumber().startsWith("MH-"))
+                .filter(v -> v.getPlateNumber() != null && v.getPlateNumber().startsWith("MH-")
+                        && transportId.equals(v.getCompanyId()))
                 .sorted((a, b) -> a.getId().compareTo(b.getId()))
                 .toList();
         if (vehicles.isEmpty()) return;
 
         Long v1 = vehicles.size() > 0 ? vehicles.get(0).getId() : null;
-        Long v2 = vehicles.size() > 1 ? vehicles.get(1).getId() : null;
-        Long v3 = vehicles.size() > 2 ? vehicles.get(2).getId() : null;
-        Long v4 = vehicles.size() > 3 ? vehicles.get(3).getId() : null;
-        Long v5 = vehicles.size() > 4 ? vehicles.get(4).getId() : null;
 
-        List<User> drivers = userRepository.findAll().stream().filter(u -> "DRIVER".equals(u.getRole())).toList();
-        Long d1 = drivers.size() > 0 ? drivers.get(0).getId() : null;
-        Long d2 = drivers.size() > 1 ? drivers.get(1).getId() : null;
-        Long d3 = drivers.size() > 2 ? drivers.get(2).getId() : null;
+        Long d1 = userRepository.findByEmail("driver1@fleetvane.com").map(User::getId).orElse(null);
+        Long d2 = userRepository.findByEmail("driver2@fleetvane.com").map(User::getId).orElse(null);
+        Long d3 = userRepository.findByEmail("driver3@fleetvane.com").map(User::getId).orElse(null);
 
-        // Disconnect any legacy out-of-region shipments (Nagpur/Delhi/Bangalore/Kolkata) from demo vehicles
+        // Disconnect any legacy out-of-region shipments ONLY inside the demo company so real users' shipments stay untouched
         List<Shipment> existing = shipmentRepository.findAll();
         for (Shipment s : existing) {
+            if (!transportId.equals(s.getTransportCompanyId())) {
+                continue;
+            }
             String origin = s.getOriginAddress() != null ? s.getOriginAddress() : "";
             String dest = s.getDestinationAddress() != null ? s.getDestinationAddress() : "";
             if (origin.contains("Nagpur") || dest.contains("Nagpur")
@@ -276,26 +267,30 @@ public class DataInitializer implements CommandLineRunner {
             updateOrSaveActiveShipment(vTataAce.getId(), clientId, "Andheri East (WEH Logistics Hub)", 19.1230, 72.8560, "Powai (Tunga Village / SEEPZ)", 19.1210, 72.8980, 850.0, 110, 80, 60, d2, transportId, "Automotive Components");
         }
 
-        // Ensure pending REQUESTED shipments exist for live route optimization demonstration
-        boolean hasPending = shipmentRepository.findByStatus("REQUESTED").size() >= 2;
+        // Ensure pending REQUESTED shipments exist for live route optimization demonstration in demo company
+        boolean hasPending = shipmentRepository.findByStatus("REQUESTED").stream()
+                .filter(s -> transportId.equals(s.getTransportCompanyId()))
+                .count() >= 2;
         if (!hasPending) {
             saveShipment(clientId, "REQUESTED", "Dadar Commercial Center", 19.0178, 72.8478, "Kurla West Logistics Hub", 19.0726, 72.8845, 500.0, 70, 50, 40, null, null, transportId, "Consumer Retail");
             saveShipment(clientId, "REQUESTED", "Goregaon NESCO Exhibition Hub", 19.1550, 72.8550, "Borivali Western Depot", 19.2307, 72.8567, 920.0, 100, 70, 50, null, null, transportId, "FMCG Products");
             saveShipment(clientId, "REQUESTED", "Vashi Sector 17 Commercial Hub", 19.0660, 72.9980, "Airoli Knowledge Park", 19.1579, 72.9989, 450.0, 60, 40, 30, null, null, transportId, "Medical Supplies");
         }
 
-        // Ensure at least one delivered historical record with complete proof exists
-        boolean hasDelivered = shipmentRepository.findByStatus("DELIVERED").size() >= 1;
+        // Ensure at least one delivered historical record with complete proof exists in demo company
+        boolean hasDelivered = shipmentRepository.findByStatus("DELIVERED").stream()
+                .anyMatch(s -> transportId.equals(s.getTransportCompanyId()));
         if (!hasDelivered) {
             saveShipment(clientId, "DELIVERED", "Colaba Cargo Depot", 18.9067, 72.8147, "Worli Seaface Business Hub", 19.0166, 72.8166, 320.0, 50, 40, 30, v1, d1, transportId, "Express Documents");
         }
     }
 
-    private void synchronizeActiveAssignments() {
+    private void synchronizeActiveAssignments(Long transportId) {
         shipmentRepository.findAll().stream()
-                .filter(s -> ("ASSIGNED".equals(s.getStatus())
-                        || "DISPATCHED".equals(s.getStatus())
-                        || "IN_TRANSIT".equals(s.getStatus()))
+                .filter(s -> transportId.equals(s.getTransportCompanyId())
+                        && ("ASSIGNED".equals(s.getStatus())
+                            || "DISPATCHED".equals(s.getStatus())
+                            || "IN_TRANSIT".equals(s.getStatus()))
                         && s.getVehicleId() != null)
                 .forEach(s -> {
                     vehicleRepository.findById(s.getVehicleId()).ifPresent(vehicle -> {

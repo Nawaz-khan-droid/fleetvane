@@ -41,6 +41,9 @@ public class User extends BaseEntity {
     @Column(length = 30)
     private String status = "pending_activation";
 
+    @Column(name = "is_demo", nullable = false)
+    private boolean isDemo = false;
+
     @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Shipment> shipments = new ArrayList<>();
 
@@ -76,4 +79,7 @@ public class User extends BaseEntity {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public boolean isDemo() { return isDemo; }
+    public void setDemo(boolean demo) { isDemo = demo; }
 }

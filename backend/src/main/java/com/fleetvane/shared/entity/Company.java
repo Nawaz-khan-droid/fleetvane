@@ -17,6 +17,18 @@ public class Company extends BaseEntity {
     @Column(length = 30)
     private String status = "ACTIVE";
 
+    @Column(name = "is_demo", nullable = false)
+    private boolean isDemo = false;
+
+    @Column(name = "max_vehicles", nullable = false)
+    private int maxVehicles = 20;
+
+    @Column(name = "max_drivers", nullable = false)
+    private int maxDrivers = 20;
+
+    @Column(name = "max_devices", nullable = false)
+    private int maxDevices = 20;
+
     public Company() {}
 
     public Company(String name, String type) {
@@ -46,5 +58,37 @@ public class Company extends BaseEntity {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public boolean isDemo() {
+        return isDemo;
+    }
+
+    public void setDemo(boolean demo) {
+        isDemo = demo;
+    }
+
+    public int getMaxVehicles() {
+        return maxVehicles;
+    }
+
+    public void setMaxVehicles(int maxVehicles) {
+        this.maxVehicles = maxVehicles;
+    }
+
+    public int getMaxDrivers() {
+        return maxDrivers;
+    }
+
+    public void setMaxDrivers(int maxDrivers) {
+        this.maxDrivers = maxDrivers;
+    }
+
+    public int getMaxDevices() {
+        return maxDevices;
+    }
+
+    public void setMaxDevices(int maxDevices) {
+        this.maxDevices = maxDevices;
     }
 }
