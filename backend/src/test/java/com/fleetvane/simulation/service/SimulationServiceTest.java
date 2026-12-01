@@ -4,12 +4,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 
-import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -19,14 +17,12 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import org.mockito.ArgumentCaptor;
-
 /**
- * Lifecycle contract for the simulation engine: start (idempotent, seeds +
- * schedules ticks), stop (idempotent), and ticks that survive transient errors.
+ * Lifecycle contract for the pure in-memory simulation engine:
+ * start (idempotent, seeds in-memory fleet + schedules ticks),
+ * stop (idempotent, clears in-memory fleet), and zero real-DB writes.
  */
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class SimulationServiceTest {
 
     @Mock private com.fleetvane.fleet.repository.VehicleRepository vehicleRepository;
@@ -42,39 +38,35 @@ class SimulationServiceTest {
     }
 
     @Test
-    @DisplayName("start: seeds once, schedules periodic ticks, becomes running")
-    void startSeedsAndSchedules() {
-        when(vehicleRepository.findAll()).thenReturn(List.of());
-
+    @DisplayName("start: seeds in-memory fleet without touching real DB repositories")
+    void startSeedsInMemoryAndSchedules() {
         service.start(executor);
 
         assertThat(service.isRunning()).isTrue();
-        // Seed ran against empty fleet without error
-        verify(vehicleRepository).findAll();
-        // Tick scheduled: initial delay 2s, period 5s
+        assertThat(service.getSimulatedVehicles()).hasSize(5);
+        verifyNoInteractions(vehicleRepository, shipmentRepository, gpsEventRepository);
         verify(executor).scheduleAtFixedRate(any(Runnable.class), eq(2L), eq(5L), eq(TimeUnit.SECONDS));
     }
 
     @Test
     @DisplayName("start while running is a no-op (no double scheduler)")
     void startIsIdempotent() {
-        when(vehicleRepository.findAll()).thenReturn(List.of());
         service.start(executor);
-
         service.start(executor);
 
         verify(executor, times(1)).scheduleAtFixedRate(any(Runnable.class), anyLong(), anyLong(), any());
     }
 
     @Test
-    @DisplayName("stop shuts the scheduler down and clears running state")
+    @DisplayName("stop shuts the scheduler down and clears simulated vehicles")
     void stopShutsDown() {
-        when(vehicleRepository.findAll()).thenReturn(List.of());
         service.start(executor);
+        assertThat(service.getSimulatedVehicles()).isNotEmpty();
 
         service.stop();
 
         assertThat(service.isRunning()).isFalse();
+        assertThat(service.getSimulatedVehicles()).isEmpty();
         verify(executor).shutdownNow();
 
         service.stop(); // idempotent
@@ -82,19 +74,19 @@ class SimulationServiceTest {
     }
 
     @Test
-    @DisplayName("Ticks survive repository failures (engine keeps ticking)")
-    void ticksAreFailureTolerant() throws Exception {
-        when(vehicleRepository.findAll()).thenReturn(List.of());
+    @DisplayName("Ticks advance simulated vehicles smoothly without touching DB")
+    void ticksAdvanceInMemoryFleet() {
         service.start(executor);
 
         ArgumentCaptor<Runnable> tick = ArgumentCaptor.forClass(Runnable.class);
         verify(executor).scheduleAtFixedRate(tick.capture(), anyLong(), anyLong(), any());
 
-        when(shipmentRepository.findByVehicleIdAndStatusIn(any(), any()))
-                .thenThrow(new RuntimeException("transient db blip"));
-
-        tick.getValue().run(); // must NOT throw
+        double initialLat = service.getSimulatedVehicles().get(0).lat();
+        tick.getValue().run();
+        double nextLat = service.getSimulatedVehicles().get(0).lat();
 
         assertThat(service.isRunning()).isTrue();
+        assertThat(nextLat).isNotEqualTo(initialLat);
+        verifyNoInteractions(vehicleRepository, shipmentRepository, gpsEventRepository);
     }
 }
