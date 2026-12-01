@@ -82,10 +82,13 @@ server:
     include-message: never
     include-binding-errors: never
 
-# ── OSRM Routing Engine ──
+# ── OSRM & Google Routes Configuration ──
 routing:
   osrm:
     base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}
+  google:
+    api-key: ${GOOGLE_MAPS_API_KEY:${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:}}
+    cache-ttl-minutes: ${GOOGLE_ROUTES_CACHE_TTL_MINUTES:10}
 
 # ── Logging ──
 logging:
