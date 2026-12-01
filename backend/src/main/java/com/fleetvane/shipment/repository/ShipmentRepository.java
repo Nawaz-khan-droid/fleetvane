@@ -11,14 +11,19 @@ import java.util.List;
 @Repository
 public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
     Page<Shipment> findByClientId(Long clientId, Pageable pageable);
+    Page<Shipment> findByClientIdAndStatus(Long clientId, String status, Pageable pageable);
+    Page<Shipment> findByClientIdAndStatusIn(Long clientId, List<String> statuses, Pageable pageable);
     Page<Shipment> findByTransportCompanyId(Long transportCompanyId, Pageable pageable);
     Page<Shipment> findByTransportCompanyIdAndStatus(Long transportCompanyId, String status, Pageable pageable);
+    Page<Shipment> findByTransportCompanyIdAndStatusIn(Long transportCompanyId, List<String> statuses, Pageable pageable);
     Page<Shipment> findByDriverId(Long driverId, Pageable pageable);
+    Page<Shipment> findByDriverIdAndStatus(Long driverId, String status, Pageable pageable);
+    Page<Shipment> findByDriverIdAndStatusIn(Long driverId, List<String> statuses, Pageable pageable);
     Page<Shipment> findByStatus(String status, Pageable pageable);
     List<Shipment> findByStatus(String status);
     List<Shipment> findByVehicleIdAndStatusIn(Long vehicleId, List<String> statuses);
     List<Shipment> findByStatusIn(List<String> statuses);
-    
+
     java.util.Optional<Shipment> findByIdAndDriverId(Long id, Long driverId);
     java.util.Optional<Shipment> findByIdAndClientId(Long id, Long clientId);
 

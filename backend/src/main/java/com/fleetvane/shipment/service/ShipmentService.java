@@ -21,11 +21,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class ShipmentService {
+
+    public static final List<String> ACTIVE_SHIPMENT_STATUSES = List.of(
+            "ASSIGNED", "EN_ROUTE_TO_PICKUP", "AT_PICKUP", "PICKED_UP", "DISPATCHED", "IN_TRANSIT", "ARRIVED"
+    );
 
     private final ShipmentRepository shipmentRepository;
     private final SimpMessagingTemplate ws;
@@ -52,17 +58,33 @@ public class ShipmentService {
     public Page<ShipmentDto> getAllShipments(Pageable pageable, String status, Long clientId, Long driverId, String role, Long userId, Long companyId) {
         Page<Shipment> shipments;
         String normalizedRole = role != null && role.startsWith("ROLE_") ? role.substring(5) : role;
+        String normalizedStatus = (status != null && !status.isBlank()) ? status.trim().toUpperCase() : null;
+        boolean filterActive = "ACTIVE".equals(normalizedStatus);
 
         if ("CLIENT".equals(normalizedRole)) {
-            shipments = shipmentRepository.findByClientId(userId, pageable);
+            if (filterActive) {
+                shipments = shipmentRepository.findByClientIdAndStatusIn(userId, ACTIVE_SHIPMENT_STATUSES, pageable);
+            } else if (normalizedStatus != null) {
+                shipments = shipmentRepository.findByClientIdAndStatus(userId, normalizedStatus, pageable);
+            } else {
+                shipments = shipmentRepository.findByClientId(userId, pageable);
+            }
         } else if ("DRIVER".equals(normalizedRole)) {
-            shipments = shipmentRepository.findByDriverId(userId, pageable);
+            if (filterActive) {
+                shipments = shipmentRepository.findByDriverIdAndStatusIn(userId, ACTIVE_SHIPMENT_STATUSES, pageable);
+            } else if (normalizedStatus != null) {
+                shipments = shipmentRepository.findByDriverIdAndStatus(userId, normalizedStatus, pageable);
+            } else {
+                shipments = shipmentRepository.findByDriverId(userId, pageable);
+            }
         } else {
             if (companyId == null) {
                 return Page.empty(pageable);
             }
-            if (status != null && !status.isBlank()) {
-                shipments = shipmentRepository.findByTransportCompanyIdAndStatus(companyId, status.toUpperCase(), pageable);
+            if (filterActive) {
+                shipments = shipmentRepository.findByTransportCompanyIdAndStatusIn(companyId, ACTIVE_SHIPMENT_STATUSES, pageable);
+            } else if (normalizedStatus != null) {
+                shipments = shipmentRepository.findByTransportCompanyIdAndStatus(companyId, normalizedStatus, pageable);
             } else {
                 shipments = shipmentRepository.findByTransportCompanyId(companyId, pageable);
             }
@@ -144,6 +166,27 @@ public class ShipmentService {
             throw new BusinessException("Vehicle does not belong to your company", HttpStatus.FORBIDDEN);
         }
 
+        List<Shipment> activeVehicleShipments = shipmentRepository.findByVehicleIdAndStatusIn(vehicleId, ACTIVE_SHIPMENT_STATUSES);
+        if (activeVehicleShipments != null && !activeVehicleShipments.isEmpty()) {
+            throw new BusinessException("Vehicle already has an active shipment assigned", HttpStatus.CONFLICT);
+        }
+
+        if (shipment.getWeight() != null && vehicle.capacity() != null && vehicle.capacity() > 0
+                && shipment.getWeight() > vehicle.capacity()) {
+            throw new BusinessException(
+                    String.format("Vehicle weight capacity exceeded: shipment weighs %.1f kg, max capacity for %s is %.1f kg",
+                            shipment.getWeight(), vehicle.plateNumber(), vehicle.capacity()),
+                    HttpStatus.BAD_REQUEST);
+        }
+
+        if (shipment.getVolumeM3() != null && vehicle.maxVolumeM3() != null && vehicle.maxVolumeM3() > 0
+                && shipment.getVolumeM3() > vehicle.maxVolumeM3()) {
+            throw new BusinessException(
+                    String.format("Vehicle volume capacity exceeded: shipment is %.2f m3, max volume for %s is %.2f m3",
+                            shipment.getVolumeM3(), vehicle.plateNumber(), vehicle.maxVolumeM3()),
+                    HttpStatus.BAD_REQUEST);
+        }
+
         User driver = userRepository.findById(driverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", driverId));
         if (!"DRIVER".equalsIgnoreCase(driver.getRole())
@@ -163,7 +206,7 @@ public class ShipmentService {
         shipment.setDriverId(driverId);
         shipment.setStatus("ASSIGNED");
         shipment.setAssignedAt(Instant.now());
-        vehicleQueryPort.markInUse(vehicleId);
+        vehicleQueryPort.markInUseWithLoad(vehicleId, shipment.getWeight(), shipment.getVolumeM3());
         
         // Generate a secure one-time QR token for pickup verification
         String qrToken = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
@@ -316,7 +359,23 @@ public class ShipmentService {
         
         shipment.setStatus(newStatus);
         Shipment saved = shipmentRepository.save(shipment);
-        
+
+        if (("DELIVERED".equals(newStatus) || "CANCELLED".equals(newStatus))
+                && saved.getVehicleId() != null && vehicleQueryPort != null) {
+            List<Shipment> remainingActive = shipmentRepository
+                    .findByVehicleIdAndStatusIn(saved.getVehicleId(), ACTIVE_SHIPMENT_STATUSES)
+                    .stream()
+                    .filter(s -> !Objects.equals(s.getId(), saved.getId()))
+                    .toList();
+            boolean shouldRelease = remainingActive.isEmpty();
+            vehicleQueryPort.adjustOrReleaseLoad(
+                    saved.getVehicleId(),
+                    saved.getWeight(),
+                    saved.getVolumeM3(),
+                    shouldRelease
+            );
+        }
+
         if (eventName != null) {
             broadcastStatusChange(saved, eventName);
         }

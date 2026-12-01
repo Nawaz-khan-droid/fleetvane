@@ -29,9 +29,50 @@ public class ShipmentVehicleQueryAdapter implements ShipmentVehicleQueryPort {
         });
     }
 
+    @Override
+    public void markInUseWithLoad(Long vehicleId, Double weightKg, Double volumeM3) {
+        vehicleRepository.findById(vehicleId).ifPresent(vehicle -> {
+            vehicle.setStatus("IN_USE");
+            vehicle.setCurrentWeightKg(weightKg != null ? Math.max(0.0, weightKg) : 0.0);
+            vehicle.setCurrentVolumeM3(volumeM3 != null ? Math.max(0.0, volumeM3) : 0.0);
+            vehicleRepository.save(vehicle);
+        });
+    }
+
+    @Override
+    public void adjustOrReleaseLoad(Long vehicleId, Double subtractWeightKg, Double subtractVolumeM3, boolean releaseToAvailable) {
+        vehicleRepository.findById(vehicleId).ifPresent(vehicle -> {
+            if (releaseToAvailable) {
+                vehicle.setStatus("AVAILABLE");
+                vehicle.setCurrentWeightKg(0.0);
+                vehicle.setCurrentVolumeM3(0.0);
+            } else {
+                double currentW = vehicle.getCurrentWeightKg() != null ? vehicle.getCurrentWeightKg() : 0.0;
+                double subW = subtractWeightKg != null ? Math.max(0.0, subtractWeightKg) : 0.0;
+                double currentV = vehicle.getCurrentVolumeM3() != null ? vehicle.getCurrentVolumeM3() : 0.0;
+                double subV = subtractVolumeM3 != null ? Math.max(0.0, subtractVolumeM3) : 0.0;
+                vehicle.setCurrentWeightKg(Math.max(0.0, currentW - subW));
+                vehicle.setCurrentVolumeM3(Math.max(0.0, currentV - subV));
+            }
+            vehicleRepository.save(vehicle);
+        });
+    }
+
     private VehicleData toData(Vehicle vehicle) {
-        return new VehicleData(vehicle.getId(), vehicle.getPlateNumber(), vehicle.getType(),
-                vehicle.getModel(), vehicle.getLat(), vehicle.getLng(), vehicle.getHeading(),
-                vehicle.getStatus(), vehicle.getCompanyId());
+        return new VehicleData(
+                vehicle.getId(),
+                vehicle.getPlateNumber(),
+                vehicle.getType(),
+                vehicle.getModel(),
+                vehicle.getLat(),
+                vehicle.getLng(),
+                vehicle.getHeading(),
+                vehicle.getStatus(),
+                vehicle.getCompanyId(),
+                vehicle.getCapacity(),
+                vehicle.getMaxVolumeM3(),
+                vehicle.getCurrentWeightKg(),
+                vehicle.getCurrentVolumeM3()
+        );
     }
 }

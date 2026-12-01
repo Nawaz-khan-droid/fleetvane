@@ -90,6 +90,7 @@ public class AuthService {
                 request.name(),
                 assignedRole
         );
+        user.setStatus("ACTIVE");
 
         User savedUser = userRepository.save(user);
         return authenticateAndGenerateTokens(savedUser);

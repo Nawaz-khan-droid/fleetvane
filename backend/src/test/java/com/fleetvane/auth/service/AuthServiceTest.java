@@ -2,6 +2,7 @@ package com.fleetvane.auth.service;
 
 import com.fleetvane.auth.dto.AuthResponse;
 import com.fleetvane.auth.dto.LoginRequest;
+import com.fleetvane.auth.dto.SignupRequest;
 import com.fleetvane.auth.entity.User;
 import com.fleetvane.auth.repository.RefreshTokenRepository;
 import com.fleetvane.auth.repository.UserRepository;
@@ -113,5 +114,28 @@ class AuthServiceTest {
         
         verify(jwtService, never()).generateToken(any());
         verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void testSignup_ClientIsImmediatelyActive() {
+        SignupRequest request = new SignupRequest("New Shipper", "newshipper@fleetvane.com", "Password123!", "CLIENT");
+
+        when(userRepository.findByEmail(request.email())).thenReturn(Optional.empty());
+        when(userRepository.count()).thenReturn(1L);
+        when(passwordEncoder.encode("Password123!")).thenReturn("encoded_pass");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User saved = inv.getArgument(0);
+            saved.setId(42L);
+            return saved;
+        });
+        when(jwtService.generateToken(any(User.class))).thenReturn("signup_jwt");
+
+        AuthService.AuthResult result = authService.signup(request);
+
+        assertNotNull(result);
+        assertEquals("signup_jwt", result.response().accessToken());
+        verify(userRepository).save(argThat(u ->
+                "CLIENT".equals(u.getRole()) && "ACTIVE".equals(u.getStatus())
+        ));
     }
 }
