@@ -113,7 +113,7 @@ export default function ManagerShipments() {
 
   const fetchShipments = useCallback(async () => {
     try {
-      const res = await fetchWithAuth('/api/shipments', {
+      const res = await fetchWithAuth('/api/shipments?size=100&sort=id,desc', {
         headers: { Authorization: `Bearer ${authState.token}` },
       });
       if (!res.ok) throw new Error(`HTTP Error: ${res.status}`);
@@ -139,8 +139,8 @@ export default function ManagerShipments() {
     try {
       const headers = { Authorization: `Bearer ${authState.token}` };
       const [vehRes, drvRes] = await Promise.all([
-        fetchWithAuth('/api/vehicles', { headers }),
-        fetchWithAuth('/api/drivers', { headers }),
+        fetchWithAuth('/api/vehicles?size=100', { headers }),
+        fetchWithAuth('/api/drivers?size=100', { headers }),
       ]);
       if (!vehRes.ok || !drvRes.ok) throw new Error();
       const allVehicles: Vehicle[] = normalizePageResponse<Vehicle>(await vehRes.json()).items;
@@ -211,8 +211,13 @@ export default function ManagerShipments() {
       });
       if (!res.ok) {
         const errText = await res.text();
-        console.error('Assign failed:', res.status, errText);
-        throw new Error(errText);
+        let errMessage = errText;
+        try {
+          const parsed = JSON.parse(errText);
+          errMessage = parsed.detail || parsed.message || parsed.error || errText;
+        } catch {}
+        console.error('Assign failed:', res.status, errMessage);
+        throw new Error(errMessage || 'Failed to assign shipment');
       }
       
       const updatedShipment = await res.json();
@@ -509,7 +514,7 @@ export default function ManagerShipments() {
 
                     return sorted.map(({ vehicle: v, distKm }) => (
                       <SelectItem key={v.id} value={String(v.id)}>
-                        <span className="font-medium">{v.plateNumber}</span> ({v.type})
+                        <span className="font-medium">{v.plateNumber}</span> ({v.type} • {v.capacity} kg{v.maxVolumeM3 ? ` / ${v.maxVolumeM3} m³` : ''})
                         {distKm != null && (
                           <span className={`ml-2 text-xs font-mono ${distKm > 100 ? 'text-amber-500 font-semibold' : 'text-emerald-600'}`}>
                             • {distKm < 1 ? '<1 km' : `${Math.round(distKm)} km`} away {distKm > 100 ? '⚠️ [Far]' : '✓'}

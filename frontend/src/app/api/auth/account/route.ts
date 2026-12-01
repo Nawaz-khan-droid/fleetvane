@@ -1,11 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { forwardToBackend } from '@/lib/backendApi';
+import { NextRequest } from 'next/server';
+import { forwardToBackend, toNextResponse } from '@/lib/backendApi';
 
 export async function DELETE(req: NextRequest) {
-  const response = await forwardToBackend(req, '/api/auth/account');
-  
-  return NextResponse.json(response.data, {
-    status: response.status,
-    headers: response.headers
-  });
+  return toNextResponse(await forwardToBackend(req, '/api/auth/account'));
 }

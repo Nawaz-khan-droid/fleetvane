@@ -10,6 +10,7 @@ export type ShipmentStatus =
   | 'ASSIGNED'
   | 'EN_ROUTE_TO_PICKUP'
   | 'AT_PICKUP'
+  | 'PICKED_UP'
   | 'DISPATCHED'
   | 'IN_TRANSIT'
   | 'ARRIVED'
@@ -120,6 +121,9 @@ export interface Vehicle {
   type: VehicleType;
   model: string;
   capacity: number;
+  maxVolumeM3?: number | null;
+  currentWeightKg?: number | null;
+  currentVolumeM3?: number | null;
   fuelType: string;
   status: VehicleStatus;
   lat: number;
@@ -170,6 +174,7 @@ export interface DriverWithProfile {
     licenseNumber: string;
     vehicleId: string | null;
     isAvailable: boolean;
+    hasActiveShipment?: boolean;
     vehicle?: { id: string; plateNumber: string; type: string; model: string } | null;
   } | null;
 }

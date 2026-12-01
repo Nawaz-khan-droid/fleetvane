@@ -1,6 +1,17 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
 const SPRING_BOOT_URL = process.env.SPRING_BOOT_URL || 'http://localhost:8080';
+
+/**
+ * Converts a forwarded Spring Boot response into a NextResponse,
+ * handling null-body status codes (204/205/304) without throwing.
+ */
+export function toNextResponse(response: { status: number; headers: Headers; data: unknown }) {
+  if (response.status === 204 || response.status === 205 || response.status === 304) {
+    return new NextResponse(null, { status: response.status, headers: response.headers });
+  }
+  return NextResponse.json(response.data, { status: response.status, headers: response.headers });
+}
 
 /**
  * Forwards a Next.js API request to the Spring Boot backend.

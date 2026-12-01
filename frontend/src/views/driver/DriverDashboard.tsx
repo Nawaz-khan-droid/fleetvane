@@ -112,7 +112,7 @@ export default function DriverDashboard() {
         const [profileRes, vehicleRes, shipmentsRes] = await Promise.all([
           fetchWithAuth('/api/drivers/me', { headers }),
           fetchWithAuth('/api/vehicles/me', { headers }),
-          fetchWithAuth('/api/shipments?size=50', { headers }),
+          fetchWithAuth('/api/shipments?status=ACTIVE&sort=id,desc&size=20', { headers }),
         ]);
 
         if (!shipmentsRes.ok) {
@@ -140,6 +140,7 @@ export default function DriverDashboard() {
             (s.status === 'ASSIGNED' ||
              s.status === 'EN_ROUTE_TO_PICKUP' ||
              s.status === 'AT_PICKUP' ||
+             s.status === 'PICKED_UP' ||
              s.status === 'DISPATCHED' ||
              s.status === 'IN_TRANSIT' ||
              s.status === 'ARRIVED')

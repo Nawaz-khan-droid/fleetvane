@@ -62,9 +62,9 @@ export default function ManagerDrivers() {
   const fetchDrivers = useCallback(async () => {
     try {
       const [driversRes, vehiclesRes, shipmentsRes] = await Promise.all([
-        fetchWithAuth('/api/drivers', { headers: { Authorization: `Bearer ${authState.token}` } }),
-        fetchWithAuth('/api/vehicles', { headers: { Authorization: `Bearer ${authState.token}` } }).catch(() => null),
-        fetchWithAuth('/api/shipments', { headers: { Authorization: `Bearer ${authState.token}` } }).catch(() => null),
+        fetchWithAuth('/api/drivers?size=100', { headers: { Authorization: `Bearer ${authState.token}` } }),
+        fetchWithAuth('/api/vehicles?size=100', { headers: { Authorization: `Bearer ${authState.token}` } }).catch(() => null),
+        fetchWithAuth('/api/shipments?status=ACTIVE&sort=id,desc&size=100', { headers: { Authorization: `Bearer ${authState.token}` } }).catch(() => null),
       ]);
 
       if (!driversRes.ok) throw new Error(`HTTP Error: ${driversRes.status}`);
@@ -86,32 +86,22 @@ export default function ManagerDrivers() {
         fetchedShipments = normalizePageResponse<any>(sData).items;
       }
 
-      const mappedDrivers = pageData.items.map((d: any, idx: number) => {
+      const activeStatuses = new Set(['ASSIGNED', 'EN_ROUTE_TO_PICKUP', 'AT_PICKUP', 'PICKED_UP', 'DISPATCHED', 'IN_TRANSIT', 'ARRIVED']);
+
+      const mappedDrivers = pageData.items.map((d: any) => {
         // 1. Direct vehicleId on driverProfile
         let assignedVehicle = d.vehicleId
           ? fetchedVehicles.find(v => String(v.id) === String(d.vehicleId))
           : null;
 
-        // 2. Active shipment assignment
-        if (!assignedVehicle) {
-          const activeShipment = fetchedShipments.find(s =>
-            (String(s.driverId) === String(d.userId) || String(s.driver?.id) === String(d.userId)) &&
-            s.status !== 'DELIVERED' && s.status !== 'CANCELLED' && s.vehicleId
-          );
-          if (activeShipment) {
-            assignedVehicle = fetchedVehicles.find(v => String(v.id) === String(activeShipment.vehicleId));
-          }
-        }
+        // 2. Active shipment check for real driver route status
+        const activeShipment = fetchedShipments.find(s =>
+          (String(s.driverId) === String(d.userId) || String(s.driver?.id) === String(d.userId)) &&
+          activeStatuses.has(String(s.status || '').toUpperCase())
+        );
 
-        // 3. Fallback for demo fleet accounts
-        if (!assignedVehicle && fetchedVehicles.length > 0) {
-          if (d.userName?.includes('Rajesh') || d.email?.includes('driver1')) {
-            assignedVehicle = fetchedVehicles[0];
-          } else if (d.userName?.includes('Priya') || d.email?.includes('driver2')) {
-            assignedVehicle = fetchedVehicles[1] || fetchedVehicles[0];
-          } else if (d.userName?.includes('Amit') || d.email?.includes('driver3')) {
-            assignedVehicle = fetchedVehicles[2] || fetchedVehicles[0];
-          }
+        if (!assignedVehicle && activeShipment?.vehicleId) {
+          assignedVehicle = fetchedVehicles.find(v => String(v.id) === String(activeShipment.vehicleId)) || activeShipment.vehicle || null;
         }
 
         return {
@@ -124,6 +114,7 @@ export default function ManagerDrivers() {
             licenseNumber: d.licenseNumber,
             vehicleId: assignedVehicle ? String(assignedVehicle.id) : (d.vehicleId ? String(d.vehicleId) : null),
             isAvailable: d.isAvailable,
+            hasActiveShipment: Boolean(activeShipment),
             vehicle: assignedVehicle || null,
           }
         };
@@ -473,7 +464,7 @@ export default function ManagerDrivers() {
                   <div className="text-sm">
                     {driver.driverProfile?.vehicle ? (
                       <span className="text-slate-700 dark:text-slate-300 font-medium flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span className={`w-2.5 h-2.5 rounded-full ${driver.driverProfile?.hasActiveShipment ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
                         <span className="font-semibold text-slate-900 dark:text-white">{driver.driverProfile.vehicle.plateNumber}</span>
                         <span className="text-slate-400 font-normal">({driver.driverProfile.vehicle.model})</span>
                       </span>
@@ -486,9 +477,29 @@ export default function ManagerDrivers() {
                 {/* Bottom: Availability Toggle */}
                 <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className={`w-2.5 h-2.5 rounded-full ${driver.driverProfile?.vehicle ? 'bg-emerald-500 animate-pulse' : (driver.driverProfile?.isAvailable ? 'bg-blue-500' : 'bg-slate-400')}`} />
-                    <span className={`text-sm font-medium ${driver.driverProfile?.vehicle ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : (driver.driverProfile?.isAvailable ? 'text-blue-700 dark:text-blue-400' : 'text-slate-500')}`}>
-                      {driver.driverProfile?.vehicle ? 'On Route (Assigned)' : (driver.driverProfile?.isAvailable ? 'Available' : 'Unavailable')}
+                    <span className={`w-2.5 h-2.5 rounded-full ${
+                      driver.driverProfile?.hasActiveShipment
+                        ? 'bg-emerald-500 animate-pulse'
+                        : driver.driverProfile?.vehicle
+                          ? 'bg-amber-500'
+                          : driver.driverProfile?.isAvailable
+                            ? 'bg-blue-500'
+                            : 'bg-slate-400'
+                    }`} />
+                    <span className={`text-sm font-medium ${
+                      driver.driverProfile?.hasActiveShipment
+                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                        : driver.driverProfile?.vehicle
+                          ? 'text-amber-700 dark:text-amber-400 font-medium'
+                          : driver.driverProfile?.isAvailable
+                            ? 'text-blue-700 dark:text-blue-400'
+                            : 'text-slate-500'
+                    }`}>
+                      {driver.driverProfile?.hasActiveShipment
+                        ? 'On Route'
+                        : driver.driverProfile?.vehicle
+                          ? 'Vehicle Assigned (Idle)'
+                          : (driver.driverProfile?.isAvailable ? 'Available' : 'Unavailable')}
                     </span>
                   </div>
                   <Switch 

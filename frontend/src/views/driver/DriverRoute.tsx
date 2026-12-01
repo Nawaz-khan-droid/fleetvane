@@ -39,27 +39,63 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 
 // --- PROOF OF DELIVERY MODAL ---
-const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () => void, onSubmit: (pod: any) => void }) => {
+const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () => void, onSubmit: (pod: any) => Promise<void> | void }) => {
   const [step, setStep] = useState(1);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [signatureData, setSignatureData] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const sigCanvas = useRef<any>(null);
-  
-  // Dummy photo capture for MVP
-  const capturePhoto = () => {
-    // In a real app, use navigator.mediaDevices.getUserMedia
-    // For MVP, we'll just simulate a base64 string
-    setPhoto("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="); 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPhoto(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const useDemoPhoto = () => {
+    setPhoto("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=");
   };
 
   const handleNext = () => setStep(2);
-  const handleConfirm = () => {
-    const signature = sigCanvas.current?.getTrimmedCanvas().toDataURL('image/png');
-    onSubmit({ photoBase64: photo, signatureBase64: signature });
+
+  const handleReview = () => {
+    // Capture the signature canvas data BEFORE Step 2 unmounts <SignatureCanvas>
+    let captured: string | null = signatureData;
+    try {
+      if (sigCanvas.current && !sigCanvas.current.isEmpty?.()) {
+        captured = sigCanvas.current.getTrimmedCanvas().toDataURL('image/png');
+      }
+    } catch {
+      try {
+        captured = sigCanvas.current?.toDataURL?.('image/png') ?? signatureData;
+      } catch {
+        captured = signatureData;
+      }
+    }
+    setSignatureData(captured);
+    setStep(3);
+  };
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onSubmit({ photoBase64: photo, signatureBase64: signatureData });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl my-auto">
         <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
           <h2 className="text-xl font-bold font-fraunces text-slate-900 dark:text-white">Proof of Delivery</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
@@ -76,26 +112,57 @@ const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () 
           </div>
 
           {step === 1 && (
-            <div className="space-y-6 text-center">
+            <div className="space-y-4 text-center">
               <div className="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-full flex items-center justify-center mx-auto">
                 <Camera className="w-8 h-8" />
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Package Photo</h3>
-                <p className="text-sm text-slate-500 mt-1">Capture a photo of the delivered package</p>
+                <p className="text-sm text-slate-500 mt-1">Capture or attach a photo of the delivered package</p>
               </div>
-              
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoFile}
+                className="hidden"
+              />
+
               {photo ? (
-                <div className="relative w-full h-48 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-hidden border-2 border-green-500 flex items-center justify-center">
-                  <CheckCircle className="w-12 h-12 text-green-500" />
+                <div className="space-y-2">
+                  <div className="relative w-full h-44 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-hidden border-2 border-green-500 flex items-center justify-center">
+                    <CheckCircle className="w-12 h-12 text-green-500" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPhoto(null)}
+                    className="text-xs font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  >
+                    Retake Photo
+                  </button>
                 </div>
               ) : (
-                <button onClick={capturePhoto} className="w-full h-48 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex flex-col items-center justify-center gap-3 transition-colors">
-                  <Camera className="w-8 h-8 text-slate-400" />
-                  <span className="font-medium text-slate-600 dark:text-slate-400">Tap to Camera</span>
-                </button>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full h-40 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex flex-col items-center justify-center gap-3 transition-colors"
+                  >
+                    <Camera className="w-8 h-8 text-slate-400" />
+                    <span className="font-medium text-slate-600 dark:text-slate-400">Tap to Capture / Upload Photo</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={useDemoPhoto}
+                    className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Use quick sample photo (no camera)
+                  </button>
+                </div>
               )}
-              
+
               <button disabled={!photo} onClick={handleNext} className="w-full py-3.5 bg-blue-600 text-white rounded-xl font-medium disabled:opacity-50 disabled:cursor-not-allowed">
                 Continue to Signature
               </button>
@@ -103,7 +170,7 @@ const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () 
           )}
 
           {step === 2 && (
-            <div className="space-y-6 text-center">
+            <div className="space-y-5 text-center">
               <div className="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-full flex items-center justify-center mx-auto">
                 <PenTool className="w-8 h-8" />
               </div>
@@ -113,19 +180,19 @@ const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () 
               </div>
               
               <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-                <SignatureCanvas ref={sigCanvas} canvasProps={{ className: 'w-full h-48 cursor-crosshair' }} />
+                <SignatureCanvas ref={sigCanvas} canvasProps={{ className: 'w-full h-44 cursor-crosshair' }} />
               </div>
               <div className="flex justify-end">
-                <button onClick={() => sigCanvas.current?.clear()} className="text-sm font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+                <button type="button" onClick={() => { sigCanvas.current?.clear(); setSignatureData(null); }} className="text-sm font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
                   Clear Signature
                 </button>
               </div>
               
               <div className="flex gap-3">
-                <button onClick={() => setStep(1)} className="flex-1 py-3.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-medium">
+                <button type="button" onClick={() => setStep(1)} className="flex-1 py-3.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-medium">
                   Back
                 </button>
-                <button onClick={() => setStep(3)} className="flex-1 py-3.5 bg-blue-600 text-white rounded-xl font-medium">
+                <button type="button" onClick={handleReview} className="flex-1 py-3.5 bg-blue-600 text-white rounded-xl font-medium">
                   Review
                 </button>
               </div>
@@ -133,18 +200,25 @@ const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () 
           )}
 
           {step === 3 && (
-            <div className="space-y-6 text-center">
+            <div className="space-y-5 text-center">
               <div className="w-16 h-16 bg-green-50 dark:bg-green-900/20 text-green-600 rounded-full flex items-center justify-center mx-auto">
                 <CheckCircle className="w-8 h-8" />
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Confirm Delivery</h3>
-                <p className="text-sm text-slate-500 mt-1">All proof collected</p>
+                <p className="text-sm text-slate-500 mt-1">
+                  {signatureData ? 'Package photo & recipient signature captured' : 'Package photo captured'}
+                </p>
               </div>
-              
-              <button onClick={handleConfirm} className="w-full py-3.5 bg-green-600 text-white rounded-xl font-medium shadow-[0_8px_16px_-6px_rgba(22,163,74,0.4)]">
-                Complete Delivery
-              </button>
+
+              <div className="flex gap-3">
+                <button type="button" disabled={submitting} onClick={() => setStep(2)} className="flex-1 py-3.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-medium disabled:opacity-50">
+                  Back
+                </button>
+                <button type="button" disabled={submitting} onClick={handleConfirm} className="flex-[2] py-3.5 bg-green-600 text-white rounded-xl font-medium shadow-[0_8px_16px_-6px_rgba(22,163,74,0.4)] disabled:opacity-60">
+                  {submitting ? 'Completing...' : 'Complete Delivery'}
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -158,8 +232,8 @@ const QrScannerModal = ({ shipment, onClose, onSuccess }: { shipment: any, onClo
   const [inputValue, setInputValue] = useState(shipment.qrToken || ''); // Auto-fill for demo
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl p-6">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-6 my-auto">
         <h2 className="text-xl font-bold font-fraunces text-slate-900 dark:text-white mb-4">Scan QR Code</h2>
         <p className="text-sm text-slate-500 mb-6">
           For this demo, the client's QR code token is pre-filled below. Click Confirm to verify pickup.
@@ -293,7 +367,7 @@ export default function DriverRoute() {
 
         const [vehicleRes, shipmentsRes] = await Promise.all([
           fetchWithAuth('/api/vehicles/me', { headers }),
-          fetchWithAuth('/api/shipments?size=50', { headers }),
+          fetchWithAuth('/api/shipments?status=ACTIVE&sort=id,desc&size=20', { headers }),
         ]);
 
         if (!shipmentsRes.ok) {
@@ -309,7 +383,7 @@ export default function DriverRoute() {
         const sPage = normalizePageResponse<Shipment>(rawShipments);
         const shipmentsData = sPage.items;
 
-        const activeStatuses = ['ASSIGNED', 'EN_ROUTE_TO_PICKUP', 'AT_PICKUP', 'DISPATCHED', 'IN_TRANSIT', 'ARRIVED'];
+        const activeStatuses = ['ASSIGNED', 'EN_ROUTE_TO_PICKUP', 'AT_PICKUP', 'PICKED_UP', 'DISPATCHED', 'IN_TRANSIT', 'ARRIVED'];
         const myShipment =
           shipmentsData.find((s) => String(s.driverId) === String(myUserId) && activeStatuses.includes(s.status)) ||
           shipmentsData.find((s) => String(s.driverId) === String(myUserId));
@@ -637,21 +711,21 @@ export default function DriverRoute() {
   // ── Loading state ──────────────────────────────────────
   if (loading) {
     return (
-      <div className="h-[calc(100vh-3.5rem)] relative p-4">
+      <div className="h-[calc(100vh-7.5rem)] lg:h-[calc(100vh-3.5rem)] relative -mx-4 -mt-6 -mb-6 p-4">
         <Skeleton className="w-full h-full rounded-2xl" />
       </div>
     );
   }
 
   return (
-    <div className="h-[calc(100vh-3.5rem)] relative flex flex-col -mx-4 lg:-mx-8 -mt-6">
+    <div className="h-[calc(100vh-7.5rem)] lg:h-[calc(100vh-3.5rem)] relative flex flex-col -mx-4 -mt-6 -mb-6 overflow-hidden">
       
       {/* Floating status chip */}
       {isSimulating && (
         <motion.div
           initial={{ opacity: 0, y: -20, x: '-50%' }}
           animate={{ opacity: 1, y: 0, x: '-50%' }}
-          className="absolute top-20 left-1/2 bg-emerald-600 text-white text-sm font-semibold px-5 py-2 rounded-full flex items-center gap-2 shadow-lg z-[1001]"
+          className="absolute top-4 left-1/2 bg-emerald-600 text-white text-sm font-semibold px-4 py-1.5 rounded-full flex items-center gap-2 shadow-lg z-[1001]"
         >
           <div className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
           Trip Active
@@ -708,7 +782,7 @@ export default function DriverRoute() {
           initial={{ y: '100%' }}
           animate={{ y: 0 }}
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-          className="absolute bottom-0 left-0 right-0 bg-white dark:bg-slate-900 rounded-t-3xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.2)] p-5 z-[1001] pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+          className="absolute bottom-0 left-0 right-0 max-h-[46vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.2)] p-5 z-[1001] pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
         >
           <div className="w-10 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-5" />
           

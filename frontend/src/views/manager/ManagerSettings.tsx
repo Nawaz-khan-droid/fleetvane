@@ -11,13 +11,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTheme } from 'next-themes';
-import ManagerDevices from '@/views/manager/ManagerDevices';
 
 export default function ManagerSettings() {
   const { state: authState } = useAuth();
   const { theme, setTheme } = useTheme();
 
-  const [activeTab, setActiveTab] = useState<'account' | 'devices' | 'security' | 'appearance'>('account');
+  const [activeTab, setActiveTab] = useState<'account' | 'security' | 'appearance'>('account');
 
   // Password form state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -95,7 +94,6 @@ export default function ManagerSettings() {
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
         {[
           { id: 'account', label: 'Account' },
-          { id: 'devices', label: 'Devices' },
           { id: 'security', label: 'Security' },
           { id: 'appearance', label: 'Appearance' },
         ].map((tab) => (
@@ -184,18 +182,6 @@ export default function ManagerSettings() {
                   </div>
                 </div>
               </div>
-            </motion.div>
-          )}
-
-          {activeTab === 'devices' && (
-            <motion.div
-              key="devices"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-            >
-              <ManagerDevices />
             </motion.div>
           )}
 
