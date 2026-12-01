@@ -44,7 +44,11 @@ public final class AdminDtos {
             boolean isDemo,
             String phoneNumber,
             Instant createdAt,
-            AdminCompanyQuotaDto company
+            AdminCompanyQuotaDto company,
+            String organizationName,
+            long totalShipments,
+            long activeShipments,
+            List<String> providerNames
     ) {}
 
     public record AdminDirectoryPageDto(
@@ -103,6 +107,47 @@ public final class AdminDtos {
             List<AdminUserSummaryDto> clients,
             List<AdminDriverTelemetryDto> drivers,
             List<AdminUnassignedDeviceDto> unassignedDevices
+    ) {}
+
+    public record AdminPlatformDeviceDto(
+            Long deviceId,
+            String deviceName,
+            String traccarDeviceId,
+            Long companyId,
+            String companyName,
+            Long driverId,
+            String driverName,
+            String driverEmail,
+            String vehiclePlate,
+            boolean isConnected,
+            Instant lastPingAt,
+            Double latitude,
+            Double longitude,
+            Double accuracy
+    ) {}
+
+    public record AdminClientShipmentDto(
+            Long shipmentId,
+            String status,
+            String originAddress,
+            String destinationAddress,
+            String transportCompanyName,
+            Double weight,
+            Instant createdAt
+    ) {}
+
+    public record AdminClientDetailsDto(
+            Long userId,
+            String fullName,
+            String email,
+            String phoneNumber,
+            String status,
+            boolean isDemo,
+            String organizationName,
+            Instant createdAt,
+            long totalShipments,
+            long activeShipments,
+            List<AdminClientShipmentDto> recentShipments
     ) {}
 
     public record UpdateCompanyLimitsRequest(

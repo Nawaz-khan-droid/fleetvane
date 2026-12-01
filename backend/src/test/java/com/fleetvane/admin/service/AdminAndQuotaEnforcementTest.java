@@ -130,7 +130,7 @@ class AdminAndQuotaEnforcementTest {
         when(userRepository.countByCompanyIdAndRole(10L, "DRIVER")).thenReturn(4L);
         when(gpsDeviceRepository.countByCompanyId(10L)).thenReturn(3L);
 
-        AdminService adminService = new AdminService(companyRepository, userRepository, vehicleRepository, driverProfileRepository, gpsDeviceRepository, jdbcTemplate);
+        AdminService adminService = new AdminService(companyRepository, userRepository, vehicleRepository, driverProfileRepository, gpsDeviceRepository, refreshTokenRepository, jdbcTemplate);
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
                 adminService.updateCompanyLimits(10L, new UpdateCompanyLimitsRequest(5, 10, 10)));
@@ -138,5 +138,27 @@ class AdminAndQuotaEnforcementTest {
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
         assertTrue(ex.getMessage().contains("6 active vehicles"));
         verify(companyRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("AdminService.deleteUser blocks deleting ADMIN or self-account and deletes non-admin cleanly")
+    void deleteUserEnforcesAdminProtection() {
+        AdminService adminService = new AdminService(companyRepository, userRepository, vehicleRepository, driverProfileRepository, gpsDeviceRepository, refreshTokenRepository, jdbcTemplate);
+
+        User adminUser = new User("admin@fleetvane.com", "hash", "Admin", "ADMIN");
+        adminUser.setId(7L);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(adminUser));
+
+        BusinessException adminEx = assertThrows(BusinessException.class, () -> adminService.deleteUser(7L, 99L));
+        assertEquals(HttpStatus.FORBIDDEN, adminEx.getStatus());
+
+        BusinessException selfEx = assertThrows(BusinessException.class, () -> adminService.deleteUser(99L, 99L));
+        assertEquals(HttpStatus.BAD_REQUEST, selfEx.getStatus());
+
+        User clientUser = new User("client@example.com", "hash", "Client", "CLIENT");
+        clientUser.setId(46L);
+        when(userRepository.findById(46L)).thenReturn(Optional.of(clientUser));
+        adminService.deleteUser(46L, 7L);
+        verify(userRepository).delete(clientUser);
     }
 }

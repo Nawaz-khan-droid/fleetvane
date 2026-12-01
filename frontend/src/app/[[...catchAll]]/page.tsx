@@ -39,6 +39,7 @@ import ManagerProfile from '@/views/manager/ManagerProfile';
 import ManagerDirectory from '@/views/manager/ManagerDirectory';
 import ManagerDevices from '@/views/manager/ManagerDevices';
 import ManagerIncidents from '@/views/manager/ManagerIncidents';
+import AdminLayout from '@/views/admin/AdminLayout';
 import AdminDashboard from '@/views/admin/AdminDashboard';
 import CommandPalette from '@/components/shared/CommandPalette';
 
@@ -115,11 +116,19 @@ function AppRouter() {
       );
     }
 
-    // ─── ADMIN BRANCH (Dedicated Sole Admin Experience) ────────
+    // ─── ADMIN BRANCH (Dedicated Admin Console Pages) ──────────
     if (route.startsWith('/admin')) {
+      const adminTitles: Record<string, string> = {
+        '/admin': 'Platform Overview',
+        '/admin/managers': 'Fleet Managers Directory',
+        '/admin/clients': 'Clients & Shippers',
+        '/admin/telemetry': 'Traccar GPS Telemetry',
+      };
       return (
         <ProtectedRoute allowedRoles={['ADMIN']}>
-          <AdminDashboard />
+          <AdminLayout title={adminTitles[route] || 'Admin Console'}>
+            <AdminDashboard activeRoute={route} />
+          </AdminLayout>
         </ProtectedRoute>
       );
     }

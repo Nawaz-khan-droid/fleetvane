@@ -52,7 +52,14 @@ export default function CommandPalette() {
     // Role-specific commands
     if (authState.user) {
       const role = authState.user.role;
-      if (role === 'MANAGER' || role === 'ADMIN') {
+      if (role === 'ADMIN') {
+        commands.push(
+          { id: 'a-overview', label: 'Platform Overview', description: 'Admin summary and directory metrics', icon: LayoutDashboard, action: () => navigate('/admin'), category: 'Admin' },
+          { id: 'a-managers', label: 'Fleet Managers', description: 'Manage transport companies and quotas', icon: Users, action: () => navigate('/admin/managers'), category: 'Admin' },
+          { id: 'a-clients', label: 'Clients & Shippers', description: 'Inspect shipper accounts and shipments', icon: Package, action: () => navigate('/admin/clients'), category: 'Admin' },
+          { id: 'a-telemetry', label: 'Traccar Telemetry', description: 'Platform-wide mobile GPS devices', icon: Truck, action: () => navigate('/admin/telemetry'), category: 'Admin' },
+        );
+      } else if (role === 'MANAGER') {
         commands.push(
           { id: 'm-dashboard', label: 'Dashboard', description: 'Operations control desk', icon: LayoutDashboard, action: () => navigate('/manager/dashboard'), category: 'Manager' },
           { id: 'm-fleet', label: 'Fleet Tracker', description: 'Live vehicle tracking map', icon: Truck, action: () => navigate('/manager/fleet'), category: 'Manager' },
