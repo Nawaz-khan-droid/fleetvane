@@ -1,6 +1,7 @@
 package com.fleetvane.auth.service;
 
 import com.fleetvane.auth.dto.AuthResponse;
+import com.fleetvane.auth.dto.ChangePasswordRequest;
 import com.fleetvane.auth.dto.LoginRequest;
 import com.fleetvane.auth.dto.SignupRequest;
 import com.fleetvane.auth.dto.CompleteOnboardingRequest;
@@ -8,8 +9,11 @@ import com.fleetvane.auth.entity.RefreshToken;
 import com.fleetvane.auth.entity.User;
 import com.fleetvane.auth.repository.RefreshTokenRepository;
 import com.fleetvane.auth.repository.UserRepository;
+import com.fleetvane.shared.entity.Company;
 import com.fleetvane.shared.exception.BusinessException;
+import com.fleetvane.shared.repository.CompanyRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -29,18 +33,30 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final CompanyRepository companyRepository;
     private final long refreshTokenDurationMs;
 
+    @Autowired
     public AuthService(UserRepository userRepository,
                        RefreshTokenRepository refreshTokenRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
+                       CompanyRepository companyRepository,
                        @Value("${fleetvane.jwt.refresh-token-expiration-ms}") long refreshTokenDurationMs) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.companyRepository = companyRepository;
         this.refreshTokenDurationMs = refreshTokenDurationMs;
+    }
+
+    public AuthService(UserRepository userRepository,
+                       RefreshTokenRepository refreshTokenRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       long refreshTokenDurationMs) {
+        this(userRepository, refreshTokenRepository, passwordEncoder, jwtService, null, refreshTokenDurationMs);
     }
 
     @Transactional
@@ -49,7 +65,15 @@ public class AuthService {
             throw new BusinessException("Email already in use", HttpStatus.CONFLICT);
         }
 
-        String requestedRole = (request.role() != null && !request.role().isBlank()) ? request.role().toUpperCase() : "CLIENT";
+        String requestedRole = (request.role() != null && !request.role().isBlank()) ? request.role().trim().toUpperCase() : "CLIENT";
+
+        // Sole Admin RBAC: reject any attempt to self-register as ADMIN
+        if ("ADMIN".equals(requestedRole)) {
+            throw new BusinessException(
+                    "Self-registration for role 'ADMIN' is forbidden.",
+                    HttpStatus.FORBIDDEN
+            );
+        }
 
         if (!"CLIENT".equals(requestedRole) && userRepository.count() > 0) {
             throw new BusinessException(
@@ -58,7 +82,7 @@ public class AuthService {
             );
         }
 
-        String assignedRole = userRepository.count() == 0 ? ("ADMIN".equals(requestedRole) ? "ADMIN" : "MANAGER") : "CLIENT";
+        String assignedRole = (userRepository.count() == 0 && "MANAGER".equals(requestedRole)) ? "MANAGER" : "CLIENT";
 
         User user = new User(
                 request.email(),
@@ -88,7 +112,7 @@ public class AuthService {
         User savedUser = userRepository.save(user);
         return new AuthResponse(
                 null,
-                new AuthResponse.UserDto(savedUser.getId(), savedUser.getEmail(), savedUser.getName(), savedUser.getRole())
+                toUserDto(savedUser)
         );
     }
 
@@ -149,12 +173,7 @@ public class AuthService {
 
         AuthResponse response = new AuthResponse(
                 accessToken,
-                new AuthResponse.UserDto(
-                        refreshToken.getUser().getId(),
-                        refreshToken.getUser().getEmail(),
-                        refreshToken.getUser().getName(),
-                        refreshToken.getUser().getRole()
-                )
+                toUserDto(refreshToken.getUser())
         );
         
         return new AuthService.AuthResult(response, newRawRefreshToken);
@@ -189,10 +208,36 @@ public class AuthService {
 
         AuthResponse response = new AuthResponse(
                 accessToken,
-                new AuthResponse.UserDto(user.getId(), user.getEmail(), user.getName(), user.getRole())
+                toUserDto(user)
         );
 
         return new AuthResult(response, rawRefreshToken);
+    }
+
+    public AuthResponse.UserDto getCurrentUser(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException("User not found", HttpStatus.NOT_FOUND));
+        return toUserDto(user);
+    }
+
+    private AuthResponse.UserDto toUserDto(User user) {
+        String companyName = null;
+        if (user.getCompany() != null) {
+            companyName = user.getCompany().getName();
+        } else if (user.getCompanyId() != null && companyRepository != null) {
+            companyName = companyRepository.findById(user.getCompanyId())
+                    .map(Company::getName)
+                    .orElse(null);
+        }
+        return new AuthResponse.UserDto(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                user.getRole(),
+                user.getCompanyId(),
+                companyName,
+                user.isDemo()
+        );
     }
     
     public record AuthResult(AuthResponse response, String rawRefreshToken) {}
@@ -202,21 +247,31 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException("User not found", HttpStatus.NOT_FOUND));
 
-        if (!"CLIENT".equals(user.getRole()) && !"MANAGER".equals(user.getRole())) {
-            // Already has a different role, don't allow modifying
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            throw new BusinessException("Admin accounts cannot change role via onboarding", HttpStatus.FORBIDDEN);
         }
 
-        user.setRole(request.role());
+        String targetRole = request.role() != null ? request.role().trim().toUpperCase() : "";
+        if (!"MANAGER".equals(targetRole) && !"CLIENT".equals(targetRole)) {
+            throw new BusinessException("Onboarding role must be MANAGER or CLIENT", HttpStatus.FORBIDDEN);
+        }
+
+        user.setRole(targetRole);
         user.setPhoneNumber(request.phoneNumber());
         
-        if ("MANAGER".equals(request.role())) {
-            // Carrier track: Generate a unique shared companyId mapping to Drivers/Dispatchers
-            long uniqueId = Math.abs(UUID.randomUUID().getMostSignificantBits());
-            user.setCompanyId(uniqueId);
+        if ("MANAGER".equals(targetRole)) {
+            if (companyRepository == null) {
+                throw new IllegalStateException("CompanyRepository must be configured for manager onboarding");
+            }
+            Company company = new Company(request.companyName().trim(), "TRANSPORT");
+            company.setDemo(false);
+            Company savedCompany = companyRepository.save(company);
+            user.setCompanyId(savedCompany.getId());
         } else {
             // Shipper track: Independent client entity, NO carrier workspace root
             user.setCompanyId(null);
         }
+        user.setDemo(false);
         
         user.setStatus("ACTIVE");
         userRepository.save(user);
@@ -229,11 +284,35 @@ public class AuthService {
     }
 
     @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException("User not found", HttpStatus.NOT_FOUND));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new BusinessException("Current password is incorrect", HttpStatus.BAD_REQUEST);
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+
+    @Transactional
     public void deleteAccount(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException("User not found", HttpStatus.NOT_FOUND));
 
         refreshTokenRepository.revokeAllByUser(user.getId(), Instant.now());
+        if (jdbcTemplate != null) {
+            jdbcTemplate.update("UPDATE gps_devices SET driver_id = NULL WHERE driver_id = ?", userId);
+            jdbcTemplate.update("UPDATE shipments SET driver_id = NULL WHERE driver_id = ?", userId);
+            jdbcTemplate.update("UPDATE gps_events SET driver_id = NULL WHERE driver_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM driver_shifts WHERE driver_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM incident_reports WHERE driver_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM driver_profiles WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM optimization_jobs WHERE requested_by = ?", userId);
+            jdbcTemplate.update("DELETE FROM invitation_tokens WHERE user_id = ?", userId);
+            jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+        }
         userRepository.delete(user);
     }
 

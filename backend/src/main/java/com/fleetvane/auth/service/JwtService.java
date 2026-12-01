@@ -34,6 +34,8 @@ public class JwtService {
         claims.put("id", user.getId());
         claims.put("name", user.getName());
         claims.put("role", user.getRole());
+        claims.put("companyId", user.getCompanyId());
+        claims.put("isDemo", user.isDemo());
         return generateToken(claims, user.getEmail());
     }
 

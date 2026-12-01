@@ -38,6 +38,9 @@ import java.util.Optional;
 
 import com.fleetvane.driver.entity.DriverProfile;
 import com.fleetvane.driver.repository.DriverProfileRepository;
+import com.fleetvane.shared.entity.Company;
+import com.fleetvane.shared.repository.CompanyRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -45,10 +48,13 @@ public class EmailAuthController {
 
     private static final Logger log = LoggerFactory.getLogger(EmailAuthController.class);
 
+    private static final int DEFAULT_MAX_DRIVERS = 20;
+
     private final UserRepository userRepository;
     private final InvitationTokenRepository tokenRepository;
     private final DriverProfileRepository driverProfileRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CompanyRepository companyRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Value("${app.system.sender.email:noreply@fleetvane.com}")
@@ -60,14 +66,34 @@ public class EmailAuthController {
     @Value("${spring.sendgrid.api-key:}")
     private String sendGridApiKey;
 
-    public EmailAuthController(UserRepository userRepository, 
+    @Autowired
+    public EmailAuthController(UserRepository userRepository,
                                InvitationTokenRepository tokenRepository,
                                DriverProfileRepository driverProfileRepository,
-                               PasswordEncoder passwordEncoder) {
+                               PasswordEncoder passwordEncoder,
+                               CompanyRepository companyRepository) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.driverProfileRepository = driverProfileRepository;
         this.passwordEncoder = passwordEncoder;
+        this.companyRepository = companyRepository;
+    }
+
+    public EmailAuthController(UserRepository userRepository,
+                               InvitationTokenRepository tokenRepository,
+                               DriverProfileRepository driverProfileRepository,
+                               PasswordEncoder passwordEncoder) {
+        this(userRepository, tokenRepository, driverProfileRepository, passwordEncoder, null);
+    }
+
+    private void enforceDriverQuota(Long companyId) {
+        int maxDrivers = (companyId != null && companyRepository != null)
+                ? companyRepository.findById(companyId).map(Company::getMaxDrivers).orElse(DEFAULT_MAX_DRIVERS)
+                : DEFAULT_MAX_DRIVERS;
+        long driverCount = userRepository.countByCompanyIdAndRole(companyId, "DRIVER");
+        if (driverCount >= maxDrivers) {
+            throw new BusinessException("Company limit reached: Maximum " + maxDrivers + " drivers allowed", HttpStatus.BAD_REQUEST);
+        }
     }
 
     // =========================================================================
@@ -87,10 +113,7 @@ public class EmailAuthController {
             throw new BusinessException("A user with this email already exists", HttpStatus.CONFLICT);
         }
         
-        long driverCount = userRepository.countByCompanyIdAndRole(invitingManager.getCompanyId(), "DRIVER");
-        if (driverCount >= 10) {
-            throw new BusinessException("You have reached the maximum limit of 10 drivers per account.", HttpStatus.BAD_REQUEST);
-        }
+        enforceDriverQuota(invitingManager.getCompanyId());
 
         // Create the Driver user profile shell in the database
         User driver = new User();
@@ -101,7 +124,8 @@ public class EmailAuthController {
         driver.setCompanyId(invitingManager.getCompanyId());
         driver.setRole("DRIVER");
         
-        boolean isDemo = (invitingManager.getCompanyId() != null && invitingManager.getCompanyId() == 1L);
+        boolean isDemo = invitingManager.isDemo();
+        driver.setDemo(isDemo);
         
         if (isDemo) {
             driver.setPasswordHash(passwordEncoder.encode("Driver123!"));
@@ -119,6 +143,7 @@ public class EmailAuthController {
             request.vehicleId(),
             false
         );
+        profile.setCompanyId(invitingManager.getCompanyId());
         driverProfileRepository.save(profile);
 
         if (isDemo) {
@@ -216,6 +241,12 @@ public class EmailAuthController {
         driver.setStatus("ACTIVE");
         userRepository.save(driver);
 
+        // Make driver profile immediately available for dispatch/assignment
+        driverProfileRepository.findByUserId(driver.getId()).ifPresent(profile -> {
+            profile.setIsAvailable(true);
+            driverProfileRepository.save(profile);
+        });
+
         // Terminate Token Lifecycle instantly to prevent link recycling exploits
         invite.setUsed(true);
         tokenRepository.save(invite);
@@ -289,8 +320,8 @@ public class EmailAuthController {
             throw new BusinessException("Your account is not assigned to a company", HttpStatus.FORBIDDEN);
         }
 
-        // Only permit demo accounts (companyId 1 = seeded demo company)
-        if (!Long.valueOf(1L).equals(invitingManager.getCompanyId())) {
+        // Only permit demo accounts
+        if (!invitingManager.isDemo()) {
             throw new BusinessException("Demo driver creation is only available for demo accounts", HttpStatus.FORBIDDEN);
         }
 
@@ -299,10 +330,7 @@ public class EmailAuthController {
             throw new BusinessException("A user with this email already exists", HttpStatus.CONFLICT);
         }
 
-        long driverCount = userRepository.countByCompanyIdAndRole(invitingManager.getCompanyId(), "DRIVER");
-        if (driverCount >= 10) {
-            throw new BusinessException("You have reached the maximum limit of 10 drivers per account.", HttpStatus.BAD_REQUEST);
-        }
+        enforceDriverQuota(invitingManager.getCompanyId());
 
         // Create driver with default password (Driver123!) and immediately ACTIVE status
         User driver = new User();
@@ -313,6 +341,7 @@ public class EmailAuthController {
         driver.setRole("DRIVER");
         driver.setPasswordHash(passwordEncoder.encode("Driver123!"));
         driver.setStatus("ACTIVE");
+        driver.setDemo(true);
         driver = userRepository.save(driver);
 
         DriverProfile profile = new DriverProfile(
@@ -321,6 +350,7 @@ public class EmailAuthController {
             request.vehicleId(),
             false
         );
+        profile.setCompanyId(invitingManager.getCompanyId());
         driverProfileRepository.save(profile);
 
         log.info("Demo driver created instantly: {} (id={})", driver.getEmail(), driver.getId());

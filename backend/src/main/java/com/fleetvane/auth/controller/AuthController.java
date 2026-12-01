@@ -1,6 +1,7 @@
 package com.fleetvane.auth.controller;
 
 import com.fleetvane.auth.dto.AuthResponse;
+import com.fleetvane.auth.dto.ChangePasswordRequest;
 import com.fleetvane.auth.dto.LoginRequest;
 import com.fleetvane.auth.dto.SignupRequest;
 import com.fleetvane.auth.dto.CompleteOnboardingRequest;
@@ -82,7 +83,25 @@ public class AuthController {
         return ResponseEntity.ok().build();
     }
 
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<AuthResponse.UserDto> me(Authentication authentication) {
+        Long userId = Long.parseLong(authentication.getName());
+        return ResponseEntity.ok(authService.getCurrentUser(userId));
+    }
+
+    @PostMapping("/change-password")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<java.util.Map<String, String>> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            Authentication authentication) {
+        Long userId = Long.parseLong(authentication.getName());
+        authService.changePassword(userId, request);
+        return ResponseEntity.ok(java.util.Map.of("message", "Password updated successfully"));
+    }
+
     @PostMapping("/complete-onboarding")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<AuthResponse> completeOnboarding(
             @Valid @RequestBody CompleteOnboardingRequest request,
             Authentication authentication,
@@ -97,6 +116,7 @@ public class AuthController {
     }
 
     @DeleteMapping("/account")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> deleteAccount(
             Authentication authentication,
             HttpServletRequest request, 

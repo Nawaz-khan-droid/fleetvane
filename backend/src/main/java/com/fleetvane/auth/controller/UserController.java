@@ -27,13 +27,22 @@ public class UserController {
             org.springframework.security.core.Authentication authentication) {
         
         String targetRole = (request.role() != null && !request.role().isBlank()) ? request.role().toUpperCase() : "CLIENT";
+
+        // Sole Admin RBAC: no endpoint may create additional ADMIN accounts
+        if ("ADMIN".equals(targetRole)) {
+            throw new com.fleetvane.shared.exception.BusinessException(
+                    "Forbidden: Sole Admin policy prohibits creating additional ADMIN accounts.",
+                    org.springframework.http.HttpStatus.FORBIDDEN
+            );
+        }
+
         boolean isAdmin = authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
-        
-        // MANAGER is strictly forbidden from creating ADMIN or MANAGER accounts (P0 Prevention)
-        if (!isAdmin && ("ADMIN".equals(targetRole) || "MANAGER".equals(targetRole))) {
+
+        // MANAGER is strictly forbidden from creating ADMIN or MANAGER accounts
+        if (!isAdmin && "MANAGER".equals(targetRole)) {
             throw new com.fleetvane.shared.exception.BusinessException(
-                    "Forbidden: Managers cannot create ADMIN or MANAGER accounts.",
+                    "Forbidden: Managers cannot create MANAGER accounts.",
                     org.springframework.http.HttpStatus.FORBIDDEN
             );
         }

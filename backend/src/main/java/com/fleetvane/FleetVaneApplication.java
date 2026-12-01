@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.flywaydb.core.Flyway;
@@ -19,9 +20,9 @@ public class FleetVaneApplication {
     }
 
     @Bean
-    public CommandLineRunner flywayRepairRunner(Flyway flyway) {
+    public CommandLineRunner flywayRepairRunner(ObjectProvider<Flyway> flywayProvider) {
         return args -> {
-            flyway.repair();
+            flywayProvider.ifAvailable(Flyway::repair);
         };
     }
 }

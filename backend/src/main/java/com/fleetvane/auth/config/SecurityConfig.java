@@ -38,12 +38,14 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(AbstractHttpConfigurer::disable)
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/api/gps/ping", "/api/**", "/ws-fleetvane/**"))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/auth/**", "/error", "/ws-fleetvane/**").permitAll()
+                .requestMatchers("/api/auth/change-password", "/api/auth/me", "/api/auth/account", "/api/auth/complete-onboarding").authenticated()
+                .requestMatchers("/api/auth/**", "/api/gps/ping", "/api/gps/ping/**", "/error", "/ws-fleetvane/**").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/actuator/metrics", "/actuator/metrics/**", "/actuator/prometheus").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
+                .requestMatchers("/api/admin/**").hasAnyAuthority("ADMIN", "ROLE_ADMIN")
                 .anyRequest().authenticated()
             )
             .exceptionHandling(exceptions -> exceptions
