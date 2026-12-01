@@ -21,6 +21,9 @@ public class DriverProfile extends BaseEntity {
     @Column(name = "is_available", nullable = false)
     private Boolean isAvailable = true;
 
+    @Column(name = "company_id")
+    private Long companyId;
+
     public DriverProfile() {}
 
     public DriverProfile(Long userId, String licenseNumber, Long vehicleId, Boolean isAvailable) {
@@ -41,4 +44,7 @@ public class DriverProfile extends BaseEntity {
 
     public Boolean getIsAvailable() { return isAvailable; }
     public void setIsAvailable(Boolean isAvailable) { this.isAvailable = isAvailable; }
+
+    public Long getCompanyId() { return companyId; }
+    public void setCompanyId(Long companyId) { this.companyId = companyId; }
 }

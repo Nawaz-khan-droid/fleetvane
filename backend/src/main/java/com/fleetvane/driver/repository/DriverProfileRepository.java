@@ -18,4 +18,6 @@ public interface DriverProfileRepository extends JpaRepository<DriverProfile, Lo
     
     @Query("SELECT dp FROM DriverProfile dp JOIN User u ON dp.userId = u.id WHERE u.companyId = :companyId")
     Page<DriverProfile> findByCompanyId(@Param("companyId") Long companyId, Pageable pageable);
+
+    long countByCompanyId(Long companyId);
 }

@@ -30,25 +30,44 @@ public class DispatchService {
     private final VehicleRepository vehicleRepository;
     private final ShipmentRepository shipmentRepository;
     private final DriverProfileRepository driverProfileRepository;
+    private final com.fleetvane.auth.repository.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public DispatchService(RouteSolverService solverService,
+                           VehicleRepository vehicleRepository,
+                           ShipmentRepository shipmentRepository,
+                           DriverProfileRepository driverProfileRepository,
+                           com.fleetvane.auth.repository.UserRepository userRepository) {
+        this.solverService = solverService;
+        this.vehicleRepository = vehicleRepository;
+        this.shipmentRepository = shipmentRepository;
+        this.driverProfileRepository = driverProfileRepository;
+        this.userRepository = userRepository;
+    }
 
     public DispatchService(RouteSolverService solverService,
                            VehicleRepository vehicleRepository,
                            ShipmentRepository shipmentRepository,
                            DriverProfileRepository driverProfileRepository) {
-        this.solverService = solverService;
-        this.vehicleRepository = vehicleRepository;
-        this.shipmentRepository = shipmentRepository;
-        this.driverProfileRepository = driverProfileRepository;
+        this(solverService, vehicleRepository, shipmentRepository, driverProfileRepository, null);
     }
 
     @Transactional
     public RouteSolutionResponse dispatchAll(Long userId) {
-        List<Shipment> pending = shipmentRepository.findByStatus("REQUESTED");
+        Long companyId = userRepository != null && userId != null
+                ? userRepository.findById(userId).map(com.fleetvane.auth.entity.User::getCompanyId).orElse(null)
+                : null;
+
+        List<Shipment> pending = companyId != null
+                ? shipmentRepository.findByTransportCompanyIdAndStatus(companyId, "REQUESTED", org.springframework.data.domain.Pageable.unpaged()).getContent()
+                : shipmentRepository.findByStatus("REQUESTED");
         if (pending.isEmpty()) {
             throw new BusinessException("No pending shipments to dispatch", HttpStatus.BAD_REQUEST);
         }
 
-        List<Vehicle> vehicles = vehicleRepository.findByStatus("AVAILABLE");
+        List<Vehicle> vehicles = companyId != null
+                ? vehicleRepository.findByCompanyIdAndStatus(companyId, "AVAILABLE", org.springframework.data.domain.Pageable.unpaged()).getContent()
+                : vehicleRepository.findByStatus("AVAILABLE");
         if (vehicles.isEmpty()) {
             throw new BusinessException("No vehicles available for dispatch", HttpStatus.BAD_REQUEST);
         }
@@ -70,7 +89,7 @@ public class DispatchService {
 
         Map<Long, DriverProfile> driverByVehicle = driverProfileRepository.findAll().stream()
                 .filter(dp -> dp.getVehicleId() != null)
-                .collect(Collectors.toMap(DriverProfile::getVehicleId, dp -> dp));
+                .collect(Collectors.toMap(DriverProfile::getVehicleId, dp -> dp, (existing, replacement) -> existing));
 
         for (RouteSolutionResponse.VehicleRoute route : response.routes()) {
             if (route.stops().isEmpty()) continue;

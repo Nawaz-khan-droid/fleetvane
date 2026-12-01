@@ -30,20 +30,31 @@ public class DriverController {
         return driverService.getAllDrivers(getCurrentCompanyId(), pageable);
     }
 
+    @GetMapping("/me")
+    @PreAuthorize("hasAnyAuthority('DRIVER', 'ROLE_DRIVER')")
+    public DriverProfileDto getMyProfile(Authentication authentication) {
+        return driverService.getProfileByUserId(authenticatedUserId(authentication));
+    }
+
     @GetMapping("/{userId}")
     @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'DRIVER', 'ROLE_MANAGER', 'ROLE_ADMIN', 'ROLE_DRIVER')")
-    public DriverProfileDto getProfileByUserId(@PathVariable Long userId) {
-        return driverService.getProfileByUserId(userId);
+    public DriverProfileDto getProfileByUserId(@PathVariable Long userId, Authentication authentication) {
+        boolean isDriver = authentication.getAuthorities().stream()
+                .anyMatch(a -> "DRIVER".equals(a.getAuthority()) || "ROLE_DRIVER".equals(a.getAuthority()));
+        if (isDriver && !authenticatedUserId(authentication).equals(userId)) {
+            throw new com.fleetvane.shared.exception.BusinessException("Access Denied", org.springframework.http.HttpStatus.FORBIDDEN);
+        }
+        return driverService.getProfileByUserIdScoped(userId, isDriver ? null : getCurrentCompanyId());
     }
 
     @PostMapping("/{userId}")
     @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'ROLE_MANAGER', 'ROLE_ADMIN')")
     public DriverProfileDto createProfile(@PathVariable Long userId, @Valid @RequestBody CreateDriverProfileRequest request) {
-        return driverService.createProfile(userId, request);
+        return driverService.createProfile(userId, request, getCurrentCompanyId());
     }
 
     @PutMapping("/me/availability")
-    @PreAuthorize("hasAuthority('DRIVER')")
+    @PreAuthorize("hasAnyAuthority('DRIVER', 'ROLE_DRIVER')")
     public DriverProfileDto toggleAvailability(Authentication authentication) {
         return driverService.toggleAvailability(authenticatedUserId(authentication));
     }
@@ -51,18 +62,18 @@ public class DriverController {
     @DeleteMapping("/{userId}")
     @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'ROLE_MANAGER', 'ROLE_ADMIN')")
     public org.springframework.http.ResponseEntity<Void> deleteDriver(@PathVariable Long userId) {
-        driverService.deleteDriver(userId);
+        driverService.deleteDriver(userId, getCurrentCompanyId());
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 
     @PostMapping("/me/shift/start")
-    @PreAuthorize("hasAuthority('DRIVER')")
+    @PreAuthorize("hasAnyAuthority('DRIVER', 'ROLE_DRIVER')")
     public com.fleetvane.driver.shift.DriverShift startShift(Authentication authentication, @RequestParam Long vehicleId) {
         return shiftService.startShift(authenticatedUserId(authentication), vehicleId);
     }
 
     @PostMapping("/me/shift/end")
-    @PreAuthorize("hasAuthority('DRIVER')")
+    @PreAuthorize("hasAnyAuthority('DRIVER', 'ROLE_DRIVER')")
     public com.fleetvane.driver.shift.DriverShift endShift(Authentication authentication) {
         return shiftService.endShift(authenticatedUserId(authentication));
     }

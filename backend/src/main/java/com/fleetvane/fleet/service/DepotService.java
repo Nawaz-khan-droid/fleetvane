@@ -56,7 +56,8 @@ public class DepotService {
 
     @Transactional
     public void deleteDepot(Long id) {
-        Depot depot = depotRepository.findById(id)
+        Long companyId = getCurrentUserCompanyId();
+        Depot depot = depotRepository.findByIdAndCompanyId(id, companyId)
             .orElseThrow(() -> new com.fleetvane.shared.exception.ResourceNotFoundException("Depot", "id", id));
         depot.setIsActive(false);
         depotRepository.save(depot);

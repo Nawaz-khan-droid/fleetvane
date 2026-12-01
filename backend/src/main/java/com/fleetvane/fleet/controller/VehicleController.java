@@ -33,6 +33,16 @@ public class VehicleController {
         return vehicleService.getAllVehicles(getCurrentCompanyId(), pageable, status);
     }
 
+    @GetMapping("/me")
+    @PreAuthorize("hasAnyAuthority('DRIVER', 'ROLE_DRIVER')")
+    public org.springframework.http.ResponseEntity<VehicleDto> getMyVehicle(Authentication authentication) {
+        Long userId = extractUserId(authentication);
+        Long companyId = getCurrentCompanyId();
+        return vehicleService.getVehicleForDriver(userId, companyId)
+                .map(org.springframework.http.ResponseEntity::ok)
+                .orElseGet(() -> org.springframework.http.ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'ROLE_MANAGER', 'ROLE_ADMIN')")
     public VehicleDto getVehicleById(@PathVariable Long id) {

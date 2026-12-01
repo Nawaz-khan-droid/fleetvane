@@ -12,12 +12,17 @@ import java.time.LocalDateTime;
 public class DriverShiftService {
 
     private final DriverShiftRepository shiftRepository;
+    private final com.fleetvane.auth.repository.UserRepository userRepository;
 
     @Transactional
     public DriverShift startShift(Long driverId, Long vehicleId) {
+        Long companyId = userRepository.findById(driverId)
+                .map(com.fleetvane.auth.entity.User::getCompanyId)
+                .orElse(null);
         DriverShift shift = DriverShift.builder()
                 .driverId(driverId)
                 .vehicleId(vehicleId)
+                .companyId(companyId)
                 .shiftStartedAt(LocalDateTime.now())
                 .isOnBreak(false)
                 .build();

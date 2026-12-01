@@ -6,8 +6,11 @@ import com.fleetvane.driver.dto.CreateDriverProfileRequest;
 import com.fleetvane.driver.dto.DriverProfileDto;
 import com.fleetvane.driver.entity.DriverProfile;
 import com.fleetvane.driver.repository.DriverProfileRepository;
+import com.fleetvane.shared.entity.Company;
 import com.fleetvane.shared.exception.BusinessException;
 import com.fleetvane.shared.exception.ResourceNotFoundException;
+import com.fleetvane.shared.repository.CompanyRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -21,19 +24,44 @@ import java.util.stream.Collectors;
 @Service
 public class DriverService {
 
+    private static final int DEFAULT_MAX_DRIVERS = 20;
+
     private final DriverProfileRepository driverProfileRepository;
     private final UserRepository userRepository;
+    private final CompanyRepository companyRepository;
 
-    public DriverService(DriverProfileRepository driverProfileRepository, UserRepository userRepository) {
+    @Autowired(required = false)
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    public DriverService(DriverProfileRepository driverProfileRepository,
+                         UserRepository userRepository,
+                         CompanyRepository companyRepository) {
         this.driverProfileRepository = driverProfileRepository;
         this.userRepository = userRepository;
+        this.companyRepository = companyRepository;
+    }
+
+    public DriverService(DriverProfileRepository driverProfileRepository, UserRepository userRepository) {
+        this(driverProfileRepository, userRepository, null);
     }
 
     @Transactional(readOnly = true)
     public DriverProfileDto getProfileByUserId(Long userId) {
-        return driverProfileRepository.findByUserId(userId)
-            .map(profile -> mapToDto(profile, null))
-            .orElseThrow(() -> new ResourceNotFoundException("DriverProfile", "userId", userId));
+        return getProfileByUserIdScoped(userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public DriverProfileDto getProfileByUserIdScoped(Long userId, Long callerCompanyId) {
+        DriverProfile profile = driverProfileRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("DriverProfile", "userId", userId));
+        if (callerCompanyId != null) {
+            User driver = userRepository.findById(userId).orElse(null);
+            if (driver == null || !callerCompanyId.equals(driver.getCompanyId())) {
+                throw new BusinessException("Access Denied: Driver belongs to another company", HttpStatus.FORBIDDEN);
+            }
+        }
+        return mapToDto(profile, null);
     }
 
     public UserRepository getUserRepository() {
@@ -42,9 +70,10 @@ public class DriverService {
 
     @Transactional(readOnly = true)
     public Page<DriverProfileDto> getAllDrivers(Long companyId, Pageable pageable) {
-        Page<DriverProfile> profiles = companyId != null 
-            ? driverProfileRepository.findByCompanyId(companyId, pageable)
-            : driverProfileRepository.findAll(pageable);
+        if (companyId == null) {
+            return Page.empty(pageable);
+        }
+        Page<DriverProfile> profiles = driverProfileRepository.findByCompanyId(companyId, pageable);
 
         
         // Batch-fetch all users in ONE query instead of N+1
@@ -59,12 +88,33 @@ public class DriverService {
 
     @Transactional
     public DriverProfileDto createProfile(Long userId, CreateDriverProfileRequest request) {
-        if (!userRepository.existsById(userId)) {
-            throw new ResourceNotFoundException("User", "id", userId);
+        return createProfile(userId, request, null);
+    }
+
+    @Transactional
+    public DriverProfileDto createProfile(Long userId, CreateDriverProfileRequest request, Long callerCompanyId) {
+        User targetUser = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        if (callerCompanyId != null && !callerCompanyId.equals(targetUser.getCompanyId())) {
+            throw new BusinessException("Access Denied: Driver belongs to another company", HttpStatus.FORBIDDEN);
         }
         
         if (driverProfileRepository.findByUserId(userId).isPresent()) {
             throw new BusinessException("Driver profile already exists for this user", HttpStatus.CONFLICT);
+        }
+
+        Long targetCompanyId = targetUser.getCompanyId();
+        if (targetCompanyId != null) {
+            int maxDrivers = (companyRepository != null)
+                    ? companyRepository.findById(targetCompanyId).map(Company::getMaxDrivers).orElse(DEFAULT_MAX_DRIVERS)
+                    : DEFAULT_MAX_DRIVERS;
+            long currentDrivers = Math.max(
+                    driverProfileRepository.countByCompanyId(targetCompanyId),
+                    userRepository.countByCompanyIdAndRole(targetCompanyId, "DRIVER")
+            );
+            if (currentDrivers >= maxDrivers) {
+                throw new BusinessException("Company limit reached: Maximum " + maxDrivers + " drivers allowed", HttpStatus.BAD_REQUEST);
+            }
         }
 
         DriverProfile profile = new DriverProfile(
@@ -73,6 +123,7 @@ public class DriverService {
             request.vehicleId(),
             false
         );
+        profile.setCompanyId(targetUser.getCompanyId());
             
         return mapToDto(driverProfileRepository.save(profile), null);
     }
@@ -88,9 +139,35 @@ public class DriverService {
 
     @Transactional
     public void deleteDriver(Long userId) {
+        deleteDriver(userId, null);
+    }
+
+    @Transactional
+    public void deleteDriver(Long userId, Long callerCompanyId) {
         DriverProfile profile = driverProfileRepository.findByUserId(userId)
             .orElseThrow(() -> new ResourceNotFoundException("DriverProfile", "userId", userId));
+        if (callerCompanyId != null) {
+            User driver = userRepository.findById(userId).orElse(null);
+            if (driver == null || !callerCompanyId.equals(driver.getCompanyId())) {
+                throw new BusinessException("Access Denied: Driver belongs to another company", HttpStatus.FORBIDDEN);
+            }
+        }
         try {
+            if (jdbcTemplate != null) {
+                Integer activeCount = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM shipments WHERE driver_id = ? AND status IN ('ASSIGNED', 'EN_ROUTE_TO_PICKUP', 'AT_PICKUP', 'DISPATCHED', 'IN_TRANSIT')",
+                        Integer.class, userId);
+                if (activeCount != null && activeCount > 0) {
+                    throw new BusinessException("Cannot delete driver while assigned to active shipments.", HttpStatus.CONFLICT);
+                }
+                jdbcTemplate.update("UPDATE gps_devices SET driver_id = NULL WHERE driver_id = ?", userId);
+                jdbcTemplate.update("UPDATE shipments SET driver_id = NULL WHERE driver_id = ?", userId);
+                jdbcTemplate.update("UPDATE gps_events SET driver_id = NULL WHERE driver_id = ?", userId);
+                jdbcTemplate.update("DELETE FROM driver_shifts WHERE driver_id = ?", userId);
+                jdbcTemplate.update("DELETE FROM incident_reports WHERE driver_id = ?", userId);
+                jdbcTemplate.update("DELETE FROM invitation_tokens WHERE user_id = ?", userId);
+                jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+            }
             driverProfileRepository.delete(profile);
             userRepository.deleteById(userId);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {

@@ -23,13 +23,13 @@ public class DepotController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'ROLE_MANAGER', 'ROLE_ADMIN')")
     public DepotDto createDepot(@Valid @RequestBody CreateDepotRequest request) {
         return depotService.createDepot(request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN')")
+    @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'ROLE_MANAGER', 'ROLE_ADMIN')")
     public org.springframework.http.ResponseEntity<Void> deleteDepot(@PathVariable Long id) {
         depotService.deleteDepot(id);
         return org.springframework.http.ResponseEntity.noContent().build();

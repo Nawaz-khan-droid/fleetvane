@@ -44,6 +44,9 @@ public class DriverShift {
     @Column(name = "breach_reason")
     private String breachReason;
 
+    @Column(name = "company_id")
+    private Long companyId;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

@@ -6,8 +6,10 @@ import com.fleetvane.fleet.entity.Vehicle;
 import com.fleetvane.fleet.entity.Depot;
 import com.fleetvane.fleet.repository.DepotRepository;
 import com.fleetvane.fleet.repository.VehicleRepository;
+import com.fleetvane.shared.entity.Company;
 import com.fleetvane.shared.exception.BusinessException;
 import com.fleetvane.shared.exception.ResourceNotFoundException;
+import com.fleetvane.shared.repository.CompanyRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,20 +19,56 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class VehicleService {
     
+    private static final int DEFAULT_MAX_VEHICLES = 20;
+
     private final VehicleRepository vehicleRepository;
     private final DepotRepository depotRepository;
+    private final com.fleetvane.driver.repository.DriverProfileRepository driverProfileRepository;
+    private final CompanyRepository companyRepository;
 
-    public VehicleService(VehicleRepository vehicleRepository, DepotRepository depotRepository) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public VehicleService(VehicleRepository vehicleRepository,
+                          DepotRepository depotRepository,
+                          com.fleetvane.driver.repository.DriverProfileRepository driverProfileRepository,
+                          CompanyRepository companyRepository) {
         this.vehicleRepository = vehicleRepository;
         this.depotRepository = depotRepository;
+        this.driverProfileRepository = driverProfileRepository;
+        this.companyRepository = companyRepository;
+    }
+
+    public VehicleService(VehicleRepository vehicleRepository,
+                          DepotRepository depotRepository,
+                          com.fleetvane.driver.repository.DriverProfileRepository driverProfileRepository) {
+        this(vehicleRepository, depotRepository, driverProfileRepository, null);
+    }
+
+    public VehicleService(VehicleRepository vehicleRepository, DepotRepository depotRepository) {
+        this(vehicleRepository, depotRepository, null, null);
     }
     
     @Transactional(readOnly = true)
     public Page<VehicleDto> getAllVehicles(Long companyId, Pageable pageable, String status) {
+        if (companyId == null) {
+            return Page.empty(pageable);
+        }
         if (status != null && !status.isBlank()) {
             return vehicleRepository.findByCompanyIdAndStatus(companyId, status, pageable).map(this::mapToDto);
         }
         return vehicleRepository.findByCompanyId(companyId, pageable).map(this::mapToDto);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<VehicleDto> getVehicleForDriver(Long driverUserId, Long companyId) {
+        if (driverProfileRepository == null || driverUserId == null) {
+            return java.util.Optional.empty();
+        }
+        return driverProfileRepository.findByUserId(driverUserId)
+                .map(com.fleetvane.driver.entity.DriverProfile::getVehicleId)
+                .flatMap(vehicleId -> companyId != null
+                        ? vehicleRepository.findByIdAndCompanyId(vehicleId, companyId)
+                        : vehicleRepository.findById(vehicleId))
+                .map(this::mapToDto);
     }
     
     @Transactional(readOnly = true)
@@ -42,9 +80,12 @@ public class VehicleService {
     
     @Transactional
     public VehicleDto createVehicle(Long companyId, CreateVehicleRequest request) {
+        int maxVehicles = (companyId != null && companyRepository != null)
+                ? companyRepository.findById(companyId).map(Company::getMaxVehicles).orElse(DEFAULT_MAX_VEHICLES)
+                : DEFAULT_MAX_VEHICLES;
         long vehicleCount = vehicleRepository.countByCompanyId(companyId);
-        if (vehicleCount >= 10) {
-            throw new BusinessException("You have reached the maximum limit of 10 vehicles per account.", HttpStatus.BAD_REQUEST);
+        if (vehicleCount >= maxVehicles) {
+            throw new BusinessException("Company limit reached: Maximum " + maxVehicles + " vehicles allowed", HttpStatus.BAD_REQUEST);
         }
 
         // NO hardcoded geographic defaults in production: the initial position must come
