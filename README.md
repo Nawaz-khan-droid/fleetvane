@@ -7,8 +7,8 @@ FleetVane is a full-stack fleet management platform: managers register vehicles 
 
 | Layer    | Technology |
 |----------|------------|
-| Backend  | Java 21 • Spring Boot 3.4.1 • Spring Security (JWT) • Flyway • H2 (dev/test) / PostgreSQL (prod) • STOMP WebSockets • OSRM |
-| Frontend | Next.js 16 (App Router) • React 19 • TypeScript • Tailwind CSS v4 • Zustand (Global State) • STOMP.js (Real-time tracking) • shadcn/ui • TanStack Query • Google Maps JS API |
+| Backend  | Java 21 • Spring Boot 3.4.1 • Spring Security (JWT) • Flyway (`V1`–`V17`) • H2 (dev/test) / PostgreSQL (prod) • STOMP WebSockets • Traccar GPS • Google Routes API + OSRM |
+| Frontend | Next.js 16.4.6 (App Router) • React 19 • TypeScript • Tailwind CSS v4 • Zustand (Global State) • STOMP.js (Real-time tracking) • shadcn/ui • TanStack Query • Leaflet / OSM + Google Maps JS API |
 
 ---
 
@@ -18,23 +18,26 @@ FleetVane is a full-stack fleet management platform: managers register vehicles 
 .
 ├── backend/                     # Spring Boot modular monolith (Maven)
 │   └── src/main/java/com/fleetvane/
-│       ├── auth/                # JWT auth, refresh-token rotation, users
-│       ├── fleet/               # Vehicles & depots
-│       ├── shipment/            # Shipments + delivery state machine
-│       ├── driver/              # Driver profiles
-│       ├── incident/            # Incident / exception reports
-│       ├── routing/             # Bounded heuristic planning + OSRM geometry
-│       ├── tracking/            # GPS telemetry
-│       ├── simulation/          # Demo-only movement simulator (@Profile("demo"))
-│       └── shared/              # Auditing, errors, rate limiting, config
-├── frontend/                    # Next.js 16 application
+│       ├── admin/               # Sole Admin directory, live telemetry & company quota APIs
+│       ├── auth/                # JWT auth, refresh-token rotation, email activation, users
+│       ├── bootstrap/           # SoleAdminBootstrap & DataInitializer (dev/demo seeds)
+│       ├── fleet/               # Multi-tenant vehicles & depots (per-company quotas)
+│       ├── shipment/            # Shipments + delivery state machine & PoD
+│       ├── driver/              # Driver profiles & compliance shifts
+│       ├── incident/            # Tenant-scoped incident alerts + live STOMP broadcast
+│       ├── routing/             # RouteSolverService + Google Routes/OSRM corridor cache
+│       ├── tracking/            # Traccar Client GPS ingestion (/api/gps/ping) & GpsDevices
+│       ├── simulation/          # Demo-only movement simulator (strictly isDemo-isolated)
+│       └── shared/              # Companies, auditing, RFC 7807 errors, rate limiting, WS auth
+├── frontend/                    # Next.js 16.4.6 application
 │   └── src/
-│       ├── app/                 # App Router routes + thin API proxy handlers
-│       ├── views/               # Manager / Driver / Client consoles
+│       ├── app/                 # App Router routes + API proxy handlers
+│       ├── views/               # Admin / Manager / Driver / Client consoles
 │       ├── components/          # UI primitives & shared widgets
-│       ├── context/             # Auth & notification providers
-│       └── lib/                 # Axios client, Maps loader, helpers
+│       ├── context/             # Auth (single-flight refresh) & notification providers
+│       └── lib/                 # Corridor renderer, Maps loader, Directions & Auth helpers
 ├── .github/workflows/ci.yml     # CI: backend tests + frontend typecheck/build
+├── docker-compose.yml           # Local Postgres + Backend compose setup
 └── start-backend.ps1            # One-command local launchers (Windows)
 ```
 
@@ -114,7 +117,8 @@ repository.
   `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`,
   `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`, and `CORS_ALLOWED_ORIGINS`.
 - Optional variables:
-  `OSRM_BASE_URL`, `SIMULATION_DEMO_COMPANY_ID`,
+  `OSRM_BASE_URL`, `GOOGLE_MAPS_API_KEY`, `GOOGLE_ROUTES_CACHE_TTL_MINUTES`,
+  `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `SIMULATION_DEMO_COMPANY_ID`,
   `SIMULATION_DEMO_DISTANCE_PER_TICK_KM`, and the `AUTH_RATE_LIMIT_*`
   variables.
 - Render supplies `PORT`; the backend listens on `${PORT}`. The Docker image's
@@ -146,7 +150,7 @@ and tile provider for sustained public traffic.
 
 ### 3. Log in
 
-The dev profile seeds demo accounts via `DataInitializer`. Sign up is open for the **CLIENT** role only; MANAGER/DRIVER accounts are provisioned internally (RBAC enforced server-side).
+`SoleAdminBootstrap` ensures a single platform `ADMIN` exists (from `ADMIN_EMAIL` / `ADMIN_PASSWORD` or default dev credentials), while the `dev` profile seeds demo accounts via `DataInitializer`. Public registration is locked strictly to `CLIENT` (and onboarding allows `MANAGER` or `CLIENT` only — creating additional `ADMIN` accounts via any API is forbidden). DRIVER accounts are invited internally by their Fleet Manager.
 
 ---
 
@@ -171,11 +175,12 @@ The active planner is intentionally bounded and synchronous:
 
 ## Security Measures
 
-- 🔐 **JWT access tokens** (short-lived, in-memory client-side) + **refresh tokens** in HttpOnly/SameSite cookies with token-family rotation & invalidation
-- 🛡️ **RBAC**: MANAGER / DRIVER / CLIENT roles enforced per endpoint; public signup locked to CLIENT
-- 🚦 **Brute-force protection**: Bucket4j per-IP rate limiting on login/signup (`AuthRateLimitFilter`)
+- 🔐 **JWT access tokens** (with single-flight automatic refresh on 401/pre-expiry + STOMP WebSocket expiry handling) + **refresh tokens** in HttpOnly/SameSite cookies with token-family rotation & revocation
+- 🛡️ **Sole Admin & Multi-Tenant RBAC**: Strict tenant isolation (`companyId`) across MANAGER / DRIVER / CLIENT endpoints; public signup/onboarding/user-creation cannot create `ADMIN` accounts; `/api/admin/**` is restricted solely to `ADMIN`
+- 📊 **Configurable Company Quotas**: Per-company limits (default 20 vehicles, 20 drivers, 20 Traccar devices, editable by Admin with active-usage validation) enforced transactionally in backend services
+- 🚦 **Rate limiting**: Bucket4j per-IP protection on auth (`/api/auth/*` via `AuthRateLimitFilter`) and driver browser telemetry (`PUT /api/tracking/vehicles/{id}/location` via `TelemetryRateLimitFilter`)
 - 🔒 **Security headers**: `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`
-- 🌐 **CORS** restricted to the known frontend origin
+- 🌐 **CORS** restricted to configured origins
 - 🐛 **RFC 7807 error responses** with correlation IDs; no stack traces leaked
 
 ---
@@ -196,15 +201,15 @@ GitHub Actions runs both suites on every push/PR to `main` (`.github/workflows/c
 
 ## Demo Simulation
 
-The vehicle-movement animation seen in the dashboards is powered by `simulation/` - a **demo-only** module (Spring `@Profile("demo")`) that seeds sample data and ticks positions so the system can be demonstrated live. It is not part of the production flow: real position updates arrive through the tracking API (`PUT /api/vehicles/{id}/location`).
+The vehicle-movement simulator in `simulation/` is strictly isolated to seeded demo accounts (`isDemo = true` on `User`/`Company`): the Simulation UI toggle is hidden from real accounts and `/api/simulation/**` rejects non-demo users with `403`. Live real-world GPS telemetry arrives hardware-free from the **Traccar Client** mobile app via `POST /api/gps/ping` (mapped 1-to-1 per driver via `gps_devices`) and driver browser telemetry (`PUT /api/tracking/vehicles/{id}/location`).
 
 ---
 
 ## Real-Time Mapping & Telemetry Highlights
 
-- **Dual-Engine Mapping**: Leaflet powers responsive telemetry visualization by default, with native Google Maps integration for live traffic layers.
-- **Dynamic Polyline Reconciliation**: Vehicle markers and dispatch polylines stream directly via STOMP WebSockets, smoothly updating positions without full page reloads.
-- **Road Network Routing**: Road geometry and transit durations are resolved via OSRM road networks with deterministic Haversine distance fallbacks.
+- **Dual-Engine Mapping**: Leaflet / OSM and Google Maps JS API both render live vehicles, Traccar mobile devices, and thick navigation-style road corridors (`#1E293B` casing + `#4285F4` highlight + directional chevrons).
+- **Server-Side Corridor & Traffic Caching**: `GET /api/routes/corridor` (`RoadRouteService`) calls Google Routes API v2 (`TRAFFIC_ON_POLYLINE`) server-side with a 10-minute coordinate cache and automatic OSRM (`?overview=full&geometries=polyline`) fallback.
+- **Real-Time WebSockets**: Vehicle coordinates, standalone Traccar devices, simulation ticks, shipment milestones, and manager incident alerts stream over STOMP (`/ws-fleetvane`).
 
 ## Contributors
 

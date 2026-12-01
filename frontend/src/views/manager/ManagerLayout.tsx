@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -13,13 +13,21 @@ import {
   UserCircle,
   ChevronLeft,
   ChevronRight,
-  BookOpen
+  BookOpen,
+  Smartphone,
+  AlertTriangle
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import ThemeToggle from '@/components/shared/ThemeToggle';
 import NotificationBell from '@/components/shared/NotificationBell';
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { useRouter } from '@/context/RouterContext';
+import { fetchWithAuth } from '@/lib/fetchWithAuth';
+import { normalizePageResponse } from '@/lib/utils';
+import { useTrackingWebSocket } from '@/hooks/useTrackingWebSocket';
+import type { IncidentReport } from '@/types';
 import t from '@/locales/en.json';
 
 interface ManagerLayoutProps {
@@ -32,12 +40,111 @@ const navItems = [
   { label: 'Fleet', icon: Truck, path: '/manager/fleet' },
   { label: 'Shipments', icon: Package, path: '/manager/shipments' },
   { label: 'Drivers', icon: Users, path: '/manager/drivers' },
+  { label: 'Incidents', icon: AlertTriangle, path: '/manager/incidents' },
+  { label: 'Devices', icon: Smartphone, path: '/manager/devices' },
   { label: 'Settings', icon: Settings, path: '/manager/settings' },
   { label: t.manager.profileTitle, icon: UserCircle, path: '/manager/profile' },
 ];
 
 export default function ManagerLayout({ children, title }: ManagerLayoutProps) {
   const { state: authState, logout } = useAuth();
+  const { addNotification } = useNotifications();
+  const notifiedIncidentIdsRef = useRef<Set<string>>(new Set());
+  const initialPollDoneRef = useRef(false);
+
+  // Hydrate seen incident IDs per manager account & poll + subscribe for driver incidents
+  useEffect(() => {
+    const token = authState.token;
+    const userId = authState.user?.userId;
+    if (!token || !userId) return;
+
+    const storageKey = `fleetvane_seen_incidents_${userId}`;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(saved)) {
+        saved.forEach((id) => notifiedIncidentIdsRef.current.add(String(id)));
+      }
+    } catch {}
+
+    const syncIncidents = async (showToastForNew: boolean) => {
+      try {
+        const res = await fetchWithAuth('/api/incidents?size=20&sort=createdAt,desc', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) return;
+        const page = normalizePageResponse<IncidentReport>(await res.json());
+        const items = [...page.items].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+        let added = false;
+        items.forEach((inc) => {
+          const idKey = String(inc.id);
+          if (!notifiedIncidentIdsRef.current.has(idKey)) {
+            notifiedIncidentIdsRef.current.add(idKey);
+            added = true;
+            const titleText = `${inc.type || 'INCIDENT'}: ${inc.driverName || `Driver #${inc.driverId}`}`;
+            addNotification({
+              title: titleText,
+              message: inc.description,
+              type: inc.type === 'DELAY' ? 'warning' : 'error',
+            });
+            if (showToastForNew) {
+              toast.warning(titleText, { description: inc.description });
+            }
+          }
+        });
+        if (added) {
+          try {
+            localStorage.setItem(
+              storageKey,
+              JSON.stringify(Array.from(notifiedIncidentIdsRef.current).slice(-100))
+            );
+          } catch {}
+        }
+      } catch {
+        // silent background poll failure
+      }
+    };
+
+    syncIncidents(false).then(() => {
+      initialPollDoneRef.current = true;
+    });
+    const timer = setInterval(() => syncIncidents(initialPollDoneRef.current), 15000);
+    return () => clearInterval(timer);
+  }, [authState.token, authState.user?.userId, addNotification]);
+
+  useTrackingWebSocket({
+    token: authState.token,
+    subscribeIncidents: true,
+    onIncidentUpdate: (evt) => {
+      if (
+        authState.user?.companyId != null &&
+        evt.companyId != null &&
+        Number(evt.companyId) !== Number(authState.user.companyId)
+      ) {
+        return;
+      }
+      const idKey = String(evt.id);
+      if (notifiedIncidentIdsRef.current.has(idKey)) return;
+      notifiedIncidentIdsRef.current.add(idKey);
+      const userId = authState.user?.userId;
+      if (userId) {
+        try {
+          localStorage.setItem(
+            `fleetvane_seen_incidents_${userId}`,
+            JSON.stringify(Array.from(notifiedIncidentIdsRef.current).slice(-100))
+          );
+        } catch {}
+      }
+      const titleText = `${evt.type || 'INCIDENT'}: ${evt.driverName || `Driver #${evt.driverId}`}`;
+      addNotification({
+        title: titleText,
+        message: evt.description,
+        type: evt.type === 'DELAY' ? 'warning' : 'error',
+      });
+      toast.warning(titleText, { description: evt.description });
+    },
+  });
   
   const navItemsFiltered = authState.user?.role === 'ADMIN' 
     ? [...navItems, { label: 'Directory', icon: BookOpen, path: '/manager/directory' }]

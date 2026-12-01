@@ -105,10 +105,11 @@ export default function ManagerDashboard() {
   const fetchAll = useCallback(async () => {
     try {
       const headers = { Authorization: `Bearer ${authState.token}` };
-      const [vehiclesRes, shipmentsRes, driversRes] = await Promise.all([
+      const [vehiclesRes, shipmentsRes, driversRes, incidentsRes] = await Promise.all([
         fetchWithAuth('/api/vehicles', { headers }),
         fetchWithAuth('/api/shipments', { headers }),
         fetchWithAuth('/api/drivers', { headers }),
+        fetchWithAuth('/api/incidents?size=10&sort=createdAt,desc', { headers }).catch(() => null),
       ]);
 
       if (!vehiclesRes.ok || !shipmentsRes.ok || !driversRes.ok) throw new Error();
@@ -116,13 +117,16 @@ export default function ManagerDashboard() {
       const vData = normalizePageResponse<Vehicle>(await vehiclesRes.json()).items;
       const sData = normalizePageResponse<Shipment>(await shipmentsRes.json()).items;
       const dData = normalizePageResponse<any>(await driversRes.json()).items;
+      const iData = incidentsRes && incidentsRes.ok
+        ? normalizePageResponse<any>(await incidentsRes.json()).items
+        : [];
 
       setShipments(sData);
       setVehicles(vData);
       setDrivers(dData);
 
-      const recent = sData.slice(0, 5).map((s: Shipment) => ({
-        id: s.id,
+      const shipmentActivities = sData.slice(0, 5).map((s: Shipment) => ({
+        id: `ship-${s.id}`,
         type: s.status === 'DELIVERED' ? 'DELIVERED' : s.status === 'IN_TRANSIT' ? 'SHIPMENT_ASSIGNED' : 'SHIPMENT_CREATED',
         message: s.status === 'DELIVERED'
           ? `Delivery completed for shipment #${String(s.id).substring(0, 8)}`
@@ -131,7 +135,16 @@ export default function ManagerDashboard() {
           : `Shipment #${String(s.id).substring(0, 8)} created (${s.originAddress} → ${s.destinationAddress})`,
         time: s.createdAt,
       }));
-      setActivities(recent);
+      const incidentActivities = iData.slice(0, 5).map((inc: any) => ({
+        id: `incident-${inc.id}`,
+        type: 'REPORT_SUBMITTED',
+        message: `${inc.driverName || `Driver #${inc.driverId}`} reported ${inc.type || 'INCIDENT'}: ${inc.description}`,
+        time: inc.createdAt,
+      }));
+      const mergedActivities = [...incidentActivities, ...shipmentActivities]
+        .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime())
+        .slice(0, 8);
+      setActivities(mergedActivities);
 
       const pendingCount = sData.filter((s) => s.status === 'REQUESTED').length;
       if (pendingCount > 0) {
@@ -148,11 +161,26 @@ export default function ManagerDashboard() {
     }
   }, [authState.token, addNotification, setShipments, setVehicles, setDrivers, setActivities]);
 
+  const isDemoMode = authState.user?.isDemo === true;
+
   useEffect(() => {
     fetchAll();
-  }, [fetchAll]);
+    if (!isDemoMode) {
+      setSimulating(false);
+      return;
+    }
+    fetchWithAuth('/api/simulation', { headers: { Authorization: `Bearer ${authState.token}` } })
+      .then((r) => r.ok ? r.json() : null)
+      .then((data) => {
+        if (data && typeof data.running === 'boolean') {
+          setSimulating(data.running);
+        }
+      })
+      .catch(() => {});
+  }, [fetchAll, authState.token, isDemoMode]);
 
   const handleSimToggle = async (checked: boolean) => {
+    if (!isDemoMode) return;
     try {
       const res = await fetchWithAuth('/api/simulation', {
         method: 'POST',
@@ -186,8 +214,6 @@ export default function ManagerDashboard() {
 
   const sortedShipments = [...shipments].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
 
-  const isDemoMode = authState.user?.companyId === 1;
-
   const stats = [
     { label: 'Active Trucks', value: activeTrucks, icon: Truck, iconColor: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-900/50' },
     { label: 'In Transit', value: inTransit, icon: Navigation, iconColor: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-100 dark:bg-blue-900/50' },
@@ -203,7 +229,7 @@ export default function ManagerDashboard() {
           {/* Removed redundant heading, handled by TopNav */}
         </div>
         <div className="flex items-center gap-3 flex-wrap justify-end">
-          {/* Simulation Toggle */}
+          {/* Simulation Toggle (demo accounts only) */}
           {isDemoMode && (
             <div className="flex items-center gap-3 bg-white dark:bg-slate-900 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
               <Label htmlFor="sim-toggle" className="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -371,6 +397,12 @@ export default function ManagerDashboard() {
               <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <Activity className="w-5 h-5 text-blue-600" /> Activity Feed
               </h3>
+              <button
+                onClick={() => navigate('/manager/incidents')}
+                className="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              >
+                View Incidents <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
             
             {loading ? (
@@ -400,7 +432,12 @@ export default function ManagerDashboard() {
                       <div className={`flex items-center justify-center w-10 h-10 rounded-full border-4 border-white dark:border-slate-900 z-10 shrink-0 shadow-sm ${iconStyle} md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2`}>
                         <Icon className="w-4 h-4" />
                       </div>
-                      <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 shadow-sm">
+                      <div
+                        onClick={() => act.type === 'REPORT_SUBMITTED' && navigate('/manager/incidents')}
+                        className={`w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 shadow-sm ${
+                          act.type === 'REPORT_SUBMITTED' ? 'cursor-pointer hover:border-red-300 dark:hover:border-red-800 transition-colors' : ''
+                        }`}
+                      >
                         <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{act.message}</p>
                         <time className="text-xs text-slate-500 flex items-center gap-1 mt-1.5"><Calendar className="w-3 h-3" /> {timeAgo(act.time)}</time>
                       </div>

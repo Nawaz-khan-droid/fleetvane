@@ -14,6 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 const SPRING_URL = process.env.NEXT_PUBLIC_SPRING_BOOT_URL || 'http://localhost:8080';
 
 import { fetchRoadRoute, fetchRouteWithTraffic } from '@/lib/directions';
+import { renderGoogleCorridor, renderLeafletCorridor } from '@/lib/mapCorridor';
 
 function formatCoords(lat?: number | null, lng?: number | null): string {
   if (lat == null || lng == null) return '-';
@@ -27,8 +28,9 @@ import t from '@/locales/en.json';
 import { theme } from '@/constants/theme';
 import { loadGoogleMaps, isGoogleMapsKeyConfigured } from '@/lib/maps';
 import { useTrackingWebSocket } from '@/hooks/useTrackingWebSocket';
+import { useCompanyQuotas } from '@/hooks/useCompanyQuotas';
 import { useStore } from '@/store/useStore';
-import type { Vehicle, VehicleStatus } from '@/types';
+import type { Vehicle, VehicleStatus, GpsDevice } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -454,6 +456,7 @@ function AddVehicleModal({ token, onClose, onSuccess }: AddVehicleModalProps) {
 export default function ManagerFleet() {
   const { state: authState, hasRole } = useAuth();
   const canManageFleet = hasRole(['MANAGER', 'ADMIN']);
+  const { quotas, refreshQuotas } = useCompanyQuotas(!!authState.token && canManageFleet);
 
   useEffect(() => {
     const interceptor = axios.interceptors.response.use(
@@ -470,6 +473,7 @@ export default function ManagerFleet() {
 
   const [depots, setDepots] = useState<any[]>([]);
   const [trafficView, setTrafficView] = useState(false);
+  const [routeSource, setRouteSource] = useState<'GOOGLE_TRAFFIC' | 'OSRM_FALLBACK' | null>(null);
   const [mapProvider, setMapProvider] = useState<'leaflet' | 'google'>('leaflet');
   const [mapReady, setMapReady] = useState(false);
   const [mapReadyInstance, setMapReadyInstance] = useState<any>(null);
@@ -477,25 +481,39 @@ export default function ManagerFleet() {
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [activeShipmentDetails, setActiveShipmentDetails] = useState<any>(null);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [simVehicles, setSimVehicles] = useState<Vehicle[]>([]);
   const [togglingSimulation, setTogglingSimulation] = useState(false);
 
   const vehiclesQuery = useQuery({
     queryKey: ['vehicles', authState.token],
     queryFn: async (): Promise<Vehicle[]> => {
-      const res = await axios.get(`/api/vehicles`, {
+      const res = await axios.get(`/api/vehicles?size=100`, {
         headers: authHeaders(authState.token ?? ''),
         timeout: 15000,
       });
       return normalizePageResponse<Vehicle>(res.data).items;
     },
     enabled: !!authState.token,
-    refetchInterval: 30000,
+    refetchInterval: 12000,
+  });
+
+  const devicesQuery = useQuery({
+    queryKey: ['gps-devices', authState.token],
+    queryFn: async (): Promise<GpsDevice[]> => {
+      const res = await axios.get(`/api/devices`, {
+        headers: authHeaders(authState.token ?? ''),
+        timeout: 15000,
+      });
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    enabled: !!authState.token,
+    refetchInterval: 10000,
   });
 
   const driversQuery = useQuery({
     queryKey: ['fleet-drivers', authState.token],
     queryFn: async (): Promise<any[]> => {
-      const res = await axios.get(`/api/drivers`, {
+      const res = await axios.get(`/api/drivers?size=100`, {
         headers: authHeaders(authState.token ?? ''),
         timeout: 15000,
       });
@@ -519,6 +537,36 @@ export default function ManagerFleet() {
   });
 
   const { vehicles, setVehicles, drivers, setDrivers, setShipments } = useStore();
+  const shipmentsRef = useRef<any[]>([]);
+  useEffect(() => {
+    shipmentsRef.current = shipmentsQuery.data || [];
+  }, [shipmentsQuery.data]);
+
+  const isDemoAccount = authState.user?.isDemo === true;
+
+  // Immediate fetch on mount & sync simulation running status (demo accounts only)
+  useEffect(() => {
+    if (!authState.token) return;
+    vehiclesQuery.refetch();
+    devicesQuery.refetch();
+    if (!isDemoAccount) {
+      setIsSimulating(false);
+      setSimVehicles([]);
+      return;
+    }
+    axios.get('/api/simulation', { headers: authHeaders(authState.token), timeout: 8000 })
+      .then(async (res) => {
+        if (res.data?.running) {
+          setIsSimulating(true);
+          const simRes = await axios.get('/api/simulation/vehicles', { headers: authHeaders(authState.token!), timeout: 8000 });
+          if (Array.isArray(simRes.data)) {
+            setSimVehicles(simRes.data.map((sv: any) => ({ ...sv, id: String(sv.id), simulated: true })));
+          }
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authState.token, isDemoAccount]);
 
   useEffect(() => {
     if (vehiclesQuery.data) {
@@ -538,46 +586,129 @@ export default function ManagerFleet() {
     }
   }, [shipmentsQuery.data, setShipments]);
 
+  // Merge live GPS device coordinates into real DB vehicles & expose standalone Traccar devices
+  const realDisplayedVehicles: Vehicle[] = React.useMemo(() => {
+    const devices = devicesQuery.data || [];
+    const deviceByVehicleId = new Map<string, GpsDevice>();
+    const standaloneDevices: Vehicle[] = [];
+
+    devices.forEach((d) => {
+      const hasValidCoords =
+        d.lastLatitude != null &&
+        d.lastLongitude != null &&
+        !(d.lastLatitude === 0 && d.lastLongitude === 0);
+
+      if (d.vehicleId != null) {
+        deviceByVehicleId.set(String(d.vehicleId), d);
+      } else if (hasValidCoords) {
+        standaloneDevices.push({
+          id: `device-${d.id}`,
+          plateNumber: d.name,
+          type: 'VAN',
+          model: `Traccar (${d.identifier})`,
+          capacity: 0,
+          fuelType: 'GPS',
+          status: d.online ? 'IN_USE' : 'AVAILABLE',
+          lat: d.lastLatitude as number,
+          lng: d.lastLongitude as number,
+          heading: d.lastHeading ?? 0,
+          speed: d.lastSpeed ?? 0,
+          driverName: d.driverName || d.name,
+          simulated: false,
+        });
+      }
+    });
+
+    const mergedVehicles = vehicles.map((v) => {
+      const linkedDevice = deviceByVehicleId.get(String(v.id));
+      if (
+        linkedDevice &&
+        linkedDevice.lastLatitude != null &&
+        linkedDevice.lastLongitude != null &&
+        !(linkedDevice.lastLatitude === 0 && linkedDevice.lastLongitude === 0)
+      ) {
+        return {
+          ...v,
+          lat: linkedDevice.lastLatitude,
+          lng: linkedDevice.lastLongitude,
+          heading: linkedDevice.lastHeading ?? v.heading,
+          speed: linkedDevice.lastSpeed ?? v.speed,
+          driverName: linkedDevice.driverName || v.driverName,
+          simulated: false,
+        };
+      }
+      return { ...v, simulated: false };
+    });
+
+    return [...mergedVehicles, ...standaloneDevices];
+  }, [vehicles, devicesQuery.data]);
+
+  // Strict Real vs Simulation separation
+  const displayedVehicles: Vehicle[] = isSimulating ? simVehicles : realDisplayedVehicles;
+
   const resolveDriverName = useCallback((v: Vehicle | null): string => {
     if (!v) return '-';
+    if (v.driverName) return v.driverName;
+
     // 1. Check direct driverProfile link
     const driverByProfile = drivers?.find(d =>
       String(d.driverProfile?.vehicleId) === String(v.id) ||
       String((d as any).vehicleId) === String(v.id)
     );
+    if ((driverByProfile as any)?.userName) return (driverByProfile as any).userName;
     if (driverByProfile?.name) return driverByProfile.name;
 
     // 2. Check active shipment driver
-    const activeShip = shipmentsQuery.data?.find((s: any) =>
+    const activeShip = shipmentsRef.current.find((s: any) =>
       (String(s.vehicleId) === String(v.id) || String(s.assignedVehicleId) === String(v.id)) &&
       s.status !== 'DELIVERED' && s.status !== 'CANCELLED'
     );
     if (activeShip?.driver?.name) return activeShip.driver.name;
     if (activeShip?.driverId) {
       const match = drivers?.find(d => String(d.id) === String(activeShip.driverId) || String((d as any).userId) === String(activeShip.driverId));
+      if ((match as any)?.userName) return (match as any).userName;
       if (match?.name) return match.name;
     }
 
-    // 3. Fallback for demo vehicles in Mumbai logistics fleet
-    const plate = v.plateNumber || '';
-    if (plate.includes('MH-01') || String(v.id) === '1') return 'Rajesh Kumar';
-    if (plate.includes('MH-02') || String(v.id) === '2') return 'Priya Sharma';
-    if (plate.includes('MH-04') || String(v.id) === '3') return 'Amit Singh';
-    if (plate.includes('MH-46') || String(v.id) === '4') return 'Rajesh Kumar';
-    if (plate.includes('MH-12') || String(v.id) === '5') return 'Priya Sharma';
-
     return '-';
-  }, [drivers, shipmentsQuery.data]);
+  }, [drivers]);
 
   const handleToggleSimulation = async () => {
+    if (!isDemoAccount) return;
     setTogglingSimulation(true);
     try {
       const nextState = !isSimulating;
-      await axios.post('/api/simulation', { action: nextState ? 'start' : 'stop' }, {
+      const res = await axios.post('/api/simulation', { action: nextState ? 'start' : 'stop' }, {
         headers: authHeaders(authState.token ?? ''),
+        timeout: 15000,
       });
-      setIsSimulating(nextState);
-      toast.success(nextState ? 'Live fleet simulation started: vehicles moving' : 'Fleet simulation paused');
+
+      // Clear previous markers and routes before switching modes
+      leafletMarkerRefsRef.current.forEach((m) => {
+        try { markerGroupRef.current?.removeLayer(m); } catch {}
+      });
+      leafletMarkerRefsRef.current.clear();
+      googleMarkerRefsRef.current.forEach((m) => {
+        try { if (typeof m?.setMap === 'function') m.setMap(null); } catch {}
+      });
+      googleMarkerRefsRef.current.clear();
+      setSelectedVehicle(null);
+      clearVehicleRoute();
+      initialFitDoneRef.current = false;
+
+      if (nextState) {
+        const list = Array.isArray(res.data?.vehicles) ? res.data.vehicles : [];
+        const mapped: Vehicle[] = list.map((sv: any) => ({ ...sv, id: String(sv.id), simulated: true }));
+        setSimVehicles(mapped);
+        setIsSimulating(true);
+        toast.success('Simulation active — showing simulated vehicles only (real DB fleet hidden)');
+      } else {
+        setIsSimulating(false);
+        setSimVehicles([]);
+        vehiclesQuery.refetch();
+        devicesQuery.refetch();
+        toast.success('Simulation stopped — showing live database vehicles & Traccar devices');
+      }
     } catch {
       toast.error('Simulation control unavailable');
     } finally {
@@ -650,31 +781,43 @@ export default function ManagerFleet() {
   const googleKeyConfigured = isGoogleMapsKeyConfigured();
 
   const { updateVehicleLocation } = useStore();
-  
-  // --- WEB_SOCKET LIVE TRACKING ---
+
+  // --- WEB_SOCKET LIVE TRACKING (Real vs Simulation cleanly separated) ---
   useTrackingWebSocket({
     token: authState.token,
     subscribeFleet: true,
+    subscribeSimulation: isDemoAccount && isSimulating,
     onVehicleUpdate: (loc) => {
-      // 1. Force dynamic view re-render by patching global state
-      updateVehicleLocation(loc.vehicleId.toString(), loc.lat, loc.lng, loc.speed, loc.heading);
-      
-      // 2. Also manually update marker if available
+      if (loc.simulated) return;
+      if (loc.lat == null || loc.lng == null || (loc.lat === 0 && loc.lng === 0)) return;
+
+      if (loc.vehicleId != null) {
+        updateVehicleLocation(loc.vehicleId.toString(), loc.lat, loc.lng, loc.speed, loc.heading);
+      }
+      if (loc.deviceId != null) {
+        devicesQuery.refetch();
+      }
+
+      if (isSimulating) return; // Never draw real markers when simulation mode is ON
+
+      const markerKey = loc.vehicleId != null ? String(loc.vehicleId) : (loc.deviceId != null ? `device-${loc.deviceId}` : null);
+      if (!markerKey) return;
+
       if (mapProvider === 'leaflet') {
-        const marker = leafletMarkerRefsRef.current.get(String(loc.vehicleId));
+        const marker = leafletMarkerRefsRef.current.get(markerKey);
         if (marker) {
           marker.setLatLng([loc.lat, loc.lng]);
           const el = marker.getElement();
           const dot = el?.querySelector('.vehicle-dot') as HTMLElement;
           if (dot) {
-             dot.style.transform = `rotate(${loc.heading || 0}deg)`;
+            dot.style.transform = `rotate(${loc.heading || 0}deg)`;
           }
         }
       } else if (mapProvider === 'google') {
-        const marker = googleMarkerRefsRef.current.get(String(loc.vehicleId));
+        const marker = googleMarkerRefsRef.current.get(markerKey);
         if (marker && typeof marker.setPosition === 'function') {
           marker.setPosition({ lat: loc.lat, lng: loc.lng });
-          const routeColor = getVehicleRouteColor(loc.vehicleId);
+          const routeColor = getVehicleRouteColor(markerKey, loc.plateNumber);
           const heading = Math.round(loc.heading || 0);
           marker.setIcon({
             url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
@@ -690,7 +833,37 @@ export default function ManagerFleet() {
           });
         }
       }
-    }
+    },
+    onSimulationUpdate: (loc) => {
+      if (!isSimulating) return;
+      if (loc.lat == null || loc.lng == null || (loc.lat === 0 && loc.lng === 0)) return;
+      const key = String(loc.vehicleId);
+
+      setSimVehicles((prev) =>
+        prev.map((sv) =>
+          String(sv.id) === key
+            ? { ...sv, lat: loc.lat, lng: loc.lng, heading: loc.heading, speed: loc.speed }
+            : sv
+        )
+      );
+
+      if (mapProvider === 'leaflet') {
+        const marker = leafletMarkerRefsRef.current.get(key);
+        if (marker) {
+          marker.setLatLng([loc.lat, loc.lng]);
+          const el = marker.getElement();
+          const dot = el?.querySelector('.vehicle-dot') as HTMLElement;
+          if (dot) {
+            dot.style.transform = `rotate(${loc.heading || 0}deg)`;
+          }
+        }
+      } else if (mapProvider === 'google') {
+        const marker = googleMarkerRefsRef.current.get(key);
+        if (marker && typeof marker.setPosition === 'function') {
+          marker.setPosition({ lat: loc.lat, lng: loc.lng });
+        }
+      }
+    },
   });
   // --------------------------------
 
@@ -992,7 +1165,10 @@ export default function ManagerFleet() {
           }
 
           // In-place vehicle marker updates (NEVER clear layers -> ZERO jumping!)
-          const activeIds = new Set(vehicles.map(v => String(v.id)));
+          const validVehicles = displayedVehicles.filter(
+            (v) => v.lat != null && v.lng != null && !(v.lat === 0 && v.lng === 0)
+          );
+          const activeIds = new Set(validVehicles.map(v => String(v.id)));
           leafletMarkerRefsRef.current.forEach((marker, id) => {
             if (!activeIds.has(id)) {
               group.removeLayer(marker);
@@ -1000,7 +1176,7 @@ export default function ManagerFleet() {
             }
           });
 
-          vehicles.forEach((v) => {
+          validVehicles.forEach((v) => {
             const isMoving = v.status === 'IN_USE';
             const routeColor = getVehicleRouteColor(v.id, v.plateNumber);
             const plateLabel = v.plateNumber?.split('-').slice(0, 2).join('-') || v.plateNumber;
@@ -1057,8 +1233,8 @@ export default function ManagerFleet() {
             leafletPickedMarkerRef.current = L.marker([pickedCoords.lat, pickedCoords.lng], { icon: pickIcon }).addTo(group);
           }
 
-          if (!initialFitDoneRef.current && vehicles.length > 0) {
-            const bounds = L.latLngBounds(vehicles.map((v) => [v.lat, v.lng]));
+          if (!initialFitDoneRef.current && validVehicles.length > 0) {
+            const bounds = L.latLngBounds(validVehicles.map((v) => [v.lat, v.lng]));
             map.fitBounds(bounds, { padding: [40, 40] });
             initialFitDoneRef.current = true;
           }
@@ -1123,7 +1299,10 @@ export default function ManagerFleet() {
         }
 
         // 2. Remove stale vehicle markers
-        const activeIds = new Set(vehicles.map(v => String(v.id)));
+        const validVehicles = displayedVehicles.filter(
+          (v) => v.lat != null && v.lng != null && !(v.lat === 0 && v.lng === 0)
+        );
+        const activeIds = new Set(validVehicles.map(v => String(v.id)));
         googleMarkerRefsRef.current.forEach((marker, id) => {
           if (!activeIds.has(id)) {
             marker.setMap(null);
@@ -1132,7 +1311,7 @@ export default function ManagerFleet() {
         });
 
         // 3. Render or update vehicle markers with custom directional SVG chevron
-        vehicles.forEach((v) => {
+        validVehicles.forEach((v) => {
           const isMoving = v.status === 'IN_USE';
           const routeColor = getVehicleRouteColor(v.id, v.plateNumber);
           const heading = Math.round(v.heading || 0);
@@ -1189,7 +1368,7 @@ export default function ManagerFleet() {
           });
         }
 
-        if (!initialFitDoneRef.current && vehicles.length > 0) {
+        if (!initialFitDoneRef.current && validVehicles.length > 0) {
           map.fitBounds(bounds, 40);
           initialFitDoneRef.current = true;
         }
@@ -1197,7 +1376,7 @@ export default function ManagerFleet() {
         console.error('Google marker rendering failed:', err?.message);
       }
     }
-  }, [vehicles, depots, pickedCoords, isPickingLocationOnMap, mapProvider, mapsError, mapReadyInstance]);
+  }, [displayedVehicles, depots, pickedCoords, isPickingLocationOnMap, mapProvider, mapsError, mapReadyInstance]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1273,6 +1452,7 @@ export default function ManagerFleet() {
   }, [optimizedRoutes, mapProvider]);
 
   const clearVehicleRoute = useCallback(() => {
+    setRouteSource(null);
     const map = mapRef.current;
 
     // 1. Clear Leaflet polyline
@@ -1349,41 +1529,79 @@ export default function ManagerFleet() {
     if (!authState.token) return;
 
     try {
-      const allShipments = shipmentsQuery.data || [];
-      const matchesVehicle = (s: any) =>
-        String(s.vehicleId) === String(vehicle.id) ||
-        String(s.vehicle?.id) === String(vehicle.id) ||
-        (s.vehicle?.plateNumber && s.vehicle.plateNumber.toUpperCase() === vehicle.plateNumber?.toUpperCase());
+      let activeShipment: any = null;
+      let originPoint: [number, number] | null = null;
+      let destPoint: [number, number] | null = null;
+      let precomputedCoords: [number, number][] | null = null;
 
-      let activeShipment = allShipments.find((s: any) => matchesVehicle(s) && s.status === 'IN_TRANSIT');
-      if (!activeShipment) {
-        activeShipment = allShipments.find((s: any) => matchesVehicle(s) && (s.status === 'DISPATCHED' || s.status === 'ASSIGNED'));
-      }
-      if (!activeShipment) {
-        activeShipment = allShipments.find((s: any) => matchesVehicle(s) && s.status !== 'DELIVERED' && s.status !== 'CANCELLED');
+      if (vehicle.simulated) {
+        activeShipment = {
+          status: 'IN_TRANSIT',
+          originAddress: vehicle.originAddress || 'Simulation Pickup',
+          destinationAddress: vehicle.destinationAddress || 'Simulation Dropoff',
+          category: 'Simulated Freight',
+          weight: vehicle.capacity,
+        };
+        if (vehicle.originLat != null && vehicle.originLng != null) {
+          originPoint = [vehicle.originLat, vehicle.originLng];
+        }
+        if (vehicle.destLat != null && vehicle.destLng != null) {
+          destPoint = [vehicle.destLat, vehicle.destLng];
+        }
+        if (vehicle.routeGeometry && vehicle.routeGeometry.length > 1) {
+          precomputedCoords = vehicle.routeGeometry;
+        }
+      } else {
+        const allShipments = shipmentsRef.current;
+        const matchesVehicle = (s: any) =>
+          String(s.vehicleId) === String(vehicle.id) ||
+          String(s.vehicle?.id) === String(vehicle.id) ||
+          (s.vehicle?.plateNumber && s.vehicle.plateNumber.toUpperCase() === vehicle.plateNumber?.toUpperCase());
+
+        activeShipment = allShipments.find((s: any) => matchesVehicle(s) && s.status === 'IN_TRANSIT');
+        if (!activeShipment) {
+          activeShipment = allShipments.find((s: any) => matchesVehicle(s) && (s.status === 'DISPATCHED' || s.status === 'ASSIGNED'));
+        }
+        if (!activeShipment) {
+          activeShipment = allShipments.find((s: any) => matchesVehicle(s) && s.status !== 'DELIVERED' && s.status !== 'CANCELLED');
+        }
+
+        const depot = depots.find(d => String(d.id) === String((vehicle as any).depotId)) || depots[0];
+        const destLat = activeShipment?.deliveryLatitude ?? activeShipment?.deliveryLat ?? depot?.lat;
+        const destLng = activeShipment?.deliveryLongitude ?? activeShipment?.deliveryLng ?? depot?.lng;
+
+        if (destLat != null && destLng != null) {
+          destPoint = [destLat, destLng];
+        }
+        const pLat = activeShipment?.pickupLatitude ?? activeShipment?.pickupLat ?? activeShipment?.originLat;
+        const pLng = activeShipment?.pickupLongitude ?? activeShipment?.pickupLng ?? activeShipment?.originLng;
+        if (pLat != null && pLng != null) {
+          originPoint = [pLat, pLng];
+        } else if (vehicle.lat != null && vehicle.lng != null) {
+          originPoint = [vehicle.lat, vehicle.lng];
+        }
       }
 
       setActiveShipmentDetails(activeShipment || null);
 
-      const depot = depots.find(d => String(d.id) === String((vehicle as any).depotId)) || depots[0];
-      const destLat = activeShipment?.deliveryLatitude ?? activeShipment?.deliveryLat ?? depot?.lat ?? 19.0760;
-      const destLng = activeShipment?.deliveryLongitude ?? activeShipment?.deliveryLng ?? depot?.lng ?? 72.8777;
-
-      if (destLat == null || destLng == null) {
+      if (!originPoint || !destPoint) {
         toast.info(`Vehicle ${vehicle.plateNumber} is currently on standby (no destination assigned).`);
         return;
       }
 
-      const pickupLat = activeShipment?.pickupLatitude ?? activeShipment?.pickupLat ?? activeShipment?.originLat;
-      const pickupLng = activeShipment?.pickupLongitude ?? activeShipment?.pickupLng ?? activeShipment?.originLng;
-      const hasPickup = pickupLat != null && pickupLng != null;
-
-      const originPoint: [number, number] = hasPickup ? [pickupLat, pickupLng] : [vehicle.lat, vehicle.lng];
-      const destPoint: [number, number] = [destLat, destLng];
+      const [pickupLat, pickupLng] = originPoint;
+      const [destLat, destLng] = destPoint;
+      const hasPickup = true;
       const routeColor = getVehicleRouteColor(vehicle.id, vehicle.plateNumber);
 
-      const routeData = await fetchRouteWithTraffic(originPoint, destPoint);
-      const coords = routeData.coordinates;
+      // Fetch real road geometry from backend /api/routes/corridor (Google Routes API + 10m cache + OSRM fallback)
+      const routeData = (precomputedCoords && !showTraffic)
+        ? { coordinates: precomputedCoords, trafficIntervals: [], source: 'OSRM_FALLBACK' as const }
+        : await fetchRouteWithTraffic(originPoint, destPoint, showTraffic && mapProvider === 'google');
+
+      const coords = (routeData.coordinates && routeData.coordinates.length > 1)
+        ? routeData.coordinates
+        : await fetchRoadRoute(originPoint, destPoint);
       const intervals = routeData.trafficIntervals || [];
 
       if (!coords || coords.length < 2) {
@@ -1391,46 +1609,13 @@ export default function ManagerFleet() {
         return;
       }
 
+      const activeMap = mapRef.current;
+      if (!activeMap) return;
+
       if (mapProvider === 'leaflet') {
+        if (typeof activeMap.getContainer !== 'function' || !activeMap.getContainer()?.isConnected) return;
         const L = (await import('leaflet')).default;
-        const polylines: any[] = [];
-
-        if (showTraffic && intervals.length > 0) {
-          // Dark contrast casing
-          polylines.push(L.polyline(coords, {
-            color: '#0f172a',
-            weight: 8,
-            opacity: 0.85,
-            lineCap: 'round',
-            lineJoin: 'round',
-          }));
-
-          // Sliced traffic segments
-          intervals.forEach(inv => {
-            const startIdx = inv.startPolylinePointIndex ?? 0;
-            const endIdx = inv.endPolylinePointIndex;
-            if (startIdx >= endIdx || startIdx >= coords.length) return;
-            const slice = coords.slice(startIdx, Math.min(endIdx + 1, coords.length));
-            if (slice.length < 2) return;
-
-            const color = inv.speed === 'TRAFFIC_JAM' ? '#ef4444' : inv.speed === 'SLOW' ? '#f59e0b' : '#10b981';
-            polylines.push(L.polyline(slice, {
-              color,
-              weight: 5,
-              opacity: 1,
-              lineCap: 'round',
-              lineJoin: 'round',
-            }));
-          });
-        } else if (showTraffic && intervals.length === 0) {
-          polylines.push(L.polyline(coords, { color: '#0f172a', weight: 8, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }));
-          polylines.push(L.polyline(coords, { color: '#10b981', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }));
-        } else {
-          polylines.push(L.polyline(coords, { color: '#ffffff', weight: 8, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
-          polylines.push(L.polyline(coords, { color: routeColor, weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }));
-        }
-
-        const polylineGroup = L.featureGroup(polylines).addTo(map);
+        const polylineGroup = renderLeafletCorridor(L, activeMap, coords, showTraffic ? intervals : []);
         vehicleRoutePolylineRef.current = polylineGroup;
 
         // Pickup point
@@ -1442,7 +1627,7 @@ export default function ManagerFleet() {
             iconAnchor: [12, 12],
           });
           const originMarker = L.marker([pickupLat, pickupLng], { icon: originIcon })
-            .addTo(map)
+            .addTo(activeMap)
             .bindPopup(`<b>Pickup Point</b><br/>${activeShipment?.originAddress || 'Origin'}`);
           leafletRouteMarkersRef.current.push(originMarker);
         }
@@ -1455,97 +1640,24 @@ export default function ManagerFleet() {
           iconAnchor: [13, 13],
         });
         const destMarker = L.marker([destLat, destLng], { icon: destIcon })
-          .addTo(map)
+          .addTo(activeMap)
           .bindPopup(`<b>Destination</b><br/>${activeShipment?.destinationAddress || 'Dropoff'}`);
         leafletRouteMarkersRef.current.push(destMarker);
 
         const bounds = polylineGroup.getBounds();
         bounds.extend([vehicle.lat, vehicle.lng]);
-        map.fitBounds(bounds, { padding: [50, 50] });
+        activeMap.fitBounds(bounds, { padding: [50, 50] });
+        setRouteSource(routeData.source);
 
-      } else if (mapProvider === 'google' && window.google?.maps && (map instanceof window.google.maps.Map)) {
-        const polylines: google.maps.Polyline[] = [];
+      } else if (mapProvider === 'google' && window.google?.maps && (activeMap instanceof window.google.maps.Map)) {
         const path = coords.map(([lat, lng]) => ({ lat, lng }));
-
-        if (showTraffic && intervals.length > 0) {
-          const casing = new window.google.maps.Polyline({
-            path,
-            strokeColor: '#0f172a',
-            strokeOpacity: 0.85,
-            strokeWeight: 8,
-            zIndex: 1,
-          });
-          casing.setMap(map);
-          polylines.push(casing);
-
-          intervals.forEach(inv => {
-            const startIdx = inv.startPolylinePointIndex ?? 0;
-            const endIdx = inv.endPolylinePointIndex;
-            if (startIdx >= endIdx || startIdx >= coords.length) return;
-            const slice = coords.slice(startIdx, Math.min(endIdx + 1, coords.length));
-            if (slice.length < 2) return;
-
-            const color = inv.speed === 'TRAFFIC_JAM' ? '#ef4444' : inv.speed === 'SLOW' ? '#f59e0b' : '#10b981';
-            const zIndex = inv.speed === 'TRAFFIC_JAM' ? 10 : inv.speed === 'SLOW' ? 8 : 5;
-
-            const seg = new window.google.maps.Polyline({
-              path: slice.map(([lat, lng]) => ({ lat, lng })),
-              strokeColor: color,
-              strokeOpacity: 1,
-              strokeWeight: 5,
-              zIndex,
-            });
-            seg.setMap(map);
-            polylines.push(seg);
-          });
-        } else if (showTraffic && intervals.length === 0) {
-          const casing = new window.google.maps.Polyline({
-            path,
-            strokeColor: '#0f172a',
-            strokeOpacity: 0.85,
-            strokeWeight: 8,
-            zIndex: 1,
-          });
-          casing.setMap(map);
-          polylines.push(casing);
-
-          const freeFlow = new window.google.maps.Polyline({
-            path,
-            strokeColor: '#10b981',
-            strokeOpacity: 1,
-            strokeWeight: 5,
-            zIndex: 5,
-          });
-          freeFlow.setMap(map);
-          polylines.push(freeFlow);
-        } else {
-          const casing = new window.google.maps.Polyline({
-            path,
-            strokeColor: '#ffffff',
-            strokeOpacity: 0.95,
-            strokeWeight: 8,
-            zIndex: 1,
-          });
-          casing.setMap(map);
-          polylines.push(casing);
-
-          const core = new window.google.maps.Polyline({
-            path,
-            strokeColor: routeColor,
-            strokeOpacity: 1,
-            strokeWeight: 5,
-            zIndex: 5,
-          });
-          core.setMap(map);
-          polylines.push(core);
-        }
-
+        const polylines = renderGoogleCorridor(activeMap, coords, showTraffic ? intervals : []);
         vehicleGooglePolylineRef.current = polylines;
 
         // Pickup Marker
         if (hasPickup) {
           const originMarker = new window.google.maps.Marker({
-            map,
+            map: activeMap,
             position: { lat: pickupLat, lng: pickupLng },
             icon: {
               url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
@@ -1564,7 +1676,7 @@ export default function ManagerFleet() {
 
         // Destination Marker
         const destMarker = new window.google.maps.Marker({
-          map,
+          map: activeMap,
           position: { lat: destLat, lng: destLng },
           icon: {
             url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
@@ -1582,8 +1694,13 @@ export default function ManagerFleet() {
 
         const bounds = new window.google.maps.LatLngBounds();
         path.forEach(pt => bounds.extend(pt));
+        bounds.extend({ lat: pickupLat, lng: pickupLng });
+        bounds.extend({ lat: destLat, lng: destLng });
         bounds.extend({ lat: vehicle.lat, lng: vehicle.lng });
-        map.fitBounds(bounds, 50);
+        activeMap.fitBounds(bounds, 50);
+        setRouteSource(routeData.source);
+      } else {
+        return;
       }
 
       toast.success(
@@ -1594,7 +1711,7 @@ export default function ManagerFleet() {
     } catch (err: any) {
       console.warn('Failed to load active route for vehicle:', err?.message);
     }
-  }, [mapProvider, authState.token, shipmentsQuery.data, depots, clearVehicleRoute]);
+  }, [mapProvider, authState.token, depots, clearVehicleRoute]);
 
   const handleVehicleClick = useCallback((vehicle: Vehicle) => {
     const map = mapRef.current;
@@ -1611,12 +1728,26 @@ export default function ManagerFleet() {
     renderVehicleRoute(vehicle, trafficView);
   }, [mapProvider, trafficView, renderVehicleRoute]);
 
-  // Re-render route with traffic or normal styling when trafficView is toggled
+  // Auto-highlight OSRM road routes when Simulation is toggled ON
   useEffect(() => {
-    if (selectedVehicle) {
+    if (!isSimulating || simVehicles.length === 0 || !mapReadyInstance) return;
+    if (selectedVehicle) return;
+    const firstSim = simVehicles[0];
+    if (firstSim) {
+      renderVehicleRoute(firstSim, trafficView);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSimulating, simVehicles.length, mapReadyInstance]);
+
+  // Re-render route ONLY when mapReadyInstance, selected vehicle ID, trafficView, or provider settles
+  const selectedVehicleId = selectedVehicle?.id ?? null;
+  useEffect(() => {
+    if (!mapReadyInstance) return;
+    if (selectedVehicleId && selectedVehicle) {
       renderVehicleRoute(selectedVehicle, trafficView);
     }
-  }, [trafficView, selectedVehicle, renderVehicleRoute]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trafficView, selectedVehicleId, mapProvider, mapReadyInstance]);
 
   if (loading) {
     return (
@@ -1629,9 +1760,9 @@ export default function ManagerFleet() {
   }
 
   const showMapsErrorPanel = mapProvider === 'google' && !!mapsError;
-  const availableCount = vehicles.filter(v => v.status === 'AVAILABLE').length;
-  const activeCount = vehicles.filter(v => v.status === 'IN_USE').length;
-  const totalCount = vehicles.length;
+  const availableCount = displayedVehicles.filter(v => v.status === 'AVAILABLE').length;
+  const activeCount = displayedVehicles.filter(v => v.status === 'IN_USE').length;
+  const totalCount = displayedVehicles.length;
 
   return (
     <>
@@ -1678,7 +1809,10 @@ export default function ManagerFleet() {
           <AddVehicleModal
             token={authState.token!}
             onClose={() => setIsAddVehicleOpen(false)}
-            onSuccess={refetchVehicles}
+            onSuccess={() => {
+              refetchVehicles();
+              refreshQuotas();
+            }}
           />
         )}
       </AnimatePresence>
@@ -1875,27 +2009,29 @@ export default function ManagerFleet() {
                 </div>
 
                 <div className="mt-6 flex flex-col gap-2">
-                  <button
-                    onClick={() => {
-                      if (window.confirm('Are you sure you want to delete this vehicle?')) {
-                        fetchWithAuth(`/api/vehicles/${selectedVehicle.id}`, { method: 'DELETE' })
-                          .then(async (res) => {
-                            if (!res.ok) {
-                              const err = await res.json().catch(() => null);
-                              throw new Error(err?.detail || err?.message || 'Failed to delete vehicle.');
-                            }
-                            setVehicles(vehicles.filter(v => v.id !== selectedVehicle.id));
-                            setSelectedVehicle(null);
-                            clearVehicleRoute();
-                            toast.success('Vehicle deleted');
-                          })
-                          .catch((err) => toast.error(err.message || 'Cannot delete vehicle.'));
-                      }
-                    }}
-                    className={`${theme.button.outline} w-full text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200`}
-                  >
-                    Delete Vehicle
-                  </button>
+                  {!selectedVehicle.simulated && !String(selectedVehicle.id).startsWith('device-') && (
+                    <button
+                      onClick={() => {
+                        if (window.confirm('Are you sure you want to delete this vehicle?')) {
+                          fetchWithAuth(`/api/vehicles/${selectedVehicle.id}`, { method: 'DELETE' })
+                            .then(async (res) => {
+                              if (!res.ok) {
+                                const err = await res.json().catch(() => null);
+                                throw new Error(err?.detail || err?.message || 'Failed to delete vehicle.');
+                              }
+                              setVehicles(vehicles.filter(v => v.id !== selectedVehicle.id));
+                              setSelectedVehicle(null);
+                              clearVehicleRoute();
+                              toast.success('Vehicle deleted');
+                            })
+                            .catch((err) => toast.error(err.message || 'Cannot delete vehicle.'));
+                        }
+                      }}
+                      className={`${theme.button.outline} w-full text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200`}
+                    >
+                      Delete Vehicle
+                    </button>
+                  )}
                   <button
                     onClick={() => { setSelectedVehicle(null); clearVehicleRoute(); }}
                     className={`${theme.button.outline} w-full`}
@@ -1935,13 +2071,22 @@ export default function ManagerFleet() {
                   <Building2 className="w-4 h-4 text-purple-600" />
                   Add Depot / HQ
                 </button>
-                <button
-                  onClick={() => setIsAddVehicleOpen(true)}
-                  className="w-full px-3 py-2 text-xs font-medium rounded-lg text-left flex items-center gap-2.5 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-700 dark:text-slate-200 transition-colors"
-                >
-                  <Plus className="w-4 h-4 text-blue-600" />
-                  Add Vehicle
-                </button>
+                {(() => {
+                  const currentVehicles = quotas?.vehicleCount ?? vehicles.length;
+                  const maxVehicles = quotas?.maxVehicles ?? 20;
+                  const atLimit = currentVehicles >= maxVehicles;
+                  return (
+                    <button
+                      disabled={atLimit}
+                      title={atLimit ? `Limit Reached (${currentVehicles}/${maxVehicles})` : undefined}
+                      onClick={() => setIsAddVehicleOpen(true)}
+                      className="w-full px-3 py-2 text-xs font-medium rounded-lg text-left flex items-center gap-2.5 hover:bg-blue-50 dark:hover:bg-blue-950/40 text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Plus className="w-4 h-4 text-blue-600" />
+                      {atLimit ? `Limit Reached (${currentVehicles}/${maxVehicles})` : 'Add Vehicle'}
+                    </button>
+                  );
+                })()}
                 <button
                   onClick={handleOpenOptimizeModal}
                   disabled={optimizing}
@@ -1983,6 +2128,14 @@ export default function ManagerFleet() {
                 />
               </div>
 
+              {trafficView && routeSource === 'GOOGLE_TRAFFIC' && (
+                <div className="flex items-center justify-between gap-1 rounded-lg bg-slate-100/80 dark:bg-slate-800/80 px-2 py-1 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#4285F4]" />Clear</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#F59E0B]" />Slow</span>
+                  <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#EF4444]" />Heavy</span>
+                </div>
+              )}
+
               <div className="h-px bg-slate-200/50 dark:bg-slate-700/50" />
 
               <div>
@@ -2003,27 +2156,31 @@ export default function ManagerFleet() {
                 </div>
               </div>
 
-              <div className="h-px bg-slate-200/50 dark:bg-slate-700/50" />
+              {isDemoAccount && (
+                <>
+                  <div className="h-px bg-slate-200/50 dark:bg-slate-700/50" />
 
-              <div>
-                <p className="text-[10px] font-medium text-slate-500 mb-1.5 uppercase tracking-wider">Simulation</p>
-                <button
-                  onClick={handleToggleSimulation}
-                  disabled={togglingSimulation}
-                  className={`w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center justify-between transition-all ${
-                    isSimulating
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
-                      : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'
-                  }`}
-                  title={isSimulating ? 'Pause active vehicle simulation' : 'Start live vehicle telematics simulation'}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <span className={`w-2 h-2 rounded-full ${isSimulating ? 'bg-white animate-ping' : 'bg-blue-200'}`} />
-                    <span>{isSimulating ? 'Simulation Active' : 'Start Simulation'}</span>
-                  </span>
-                  <span>{isSimulating ? '⏸' : '▶'}</span>
-                </button>
-              </div>
+                  <div>
+                    <p className="text-[10px] font-medium text-slate-500 mb-1.5 uppercase tracking-wider">Simulation</p>
+                    <button
+                      onClick={handleToggleSimulation}
+                      disabled={togglingSimulation}
+                      className={`w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center justify-between transition-all ${
+                        isSimulating
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                          : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'
+                      }`}
+                      title={isSimulating ? 'Pause active vehicle simulation' : 'Start live vehicle telematics simulation'}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <span className={`w-2 h-2 rounded-full ${isSimulating ? 'bg-white animate-ping' : 'bg-blue-200'}`} />
+                        <span>{isSimulating ? 'Simulation Active' : 'Start Simulation'}</span>
+                      </span>
+                      <span>{isSimulating ? '⏸' : '▶'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
 
               <div className="h-px bg-slate-200/50 dark:bg-slate-700/50" />
 
@@ -2087,12 +2244,12 @@ export default function ManagerFleet() {
                 </span>
                 <span className="text-slate-500 text-[11px]">•</span>
                 <span className="text-slate-900 dark:text-white text-[11px] font-bold">
-                  {totalCount} vehicle{totalCount !== 1 ? 's' : ''} tracked
+                  {totalCount} {isSimulating ? 'simulated ' : ''}vehicle{totalCount !== 1 ? 's' : ''} tracked
                 </span>
               </div>
             </div>
             <div className="flex gap-3 overflow-x-auto overflow-y-hidden px-4 pb-4">
-              {vehicles.map((v) => {
+              {displayedVehicles.map((v) => {
                 const routeColor = getVehicleRouteColor(v.id, v.plateNumber);
                 const isSelected = selectedVehicle?.id === v.id;
                 return (
@@ -2155,15 +2312,23 @@ export default function ManagerFleet() {
                               <span className="truncate">{activeShip.destinationAddress || 'In Transit'}</span>
                             </div>
                           )}
+                          {!activeShip && v.destinationAddress && (
+                            <div className="flex items-center gap-1.5 text-[11px] font-medium truncate" style={{ color: routeColor }}>
+                              <Navigation className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{v.destinationAddress}</span>
+                            </div>
+                          )}
                         </div>
                       );
                     })()}
                   </button>
                 );
               })}
-              {vehicles.length === 0 && (
+              {displayedVehicles.length === 0 && (
                 <div className="w-full text-center py-6">
-                  <p className="text-white/60 text-sm">No vehicles in fleet</p>
+                  <p className="text-slate-500 dark:text-slate-400 text-sm">
+                    {isSimulating ? 'No simulated vehicles active' : 'No vehicles in fleet'}
+                  </p>
                 </div>
               )}
             </div>

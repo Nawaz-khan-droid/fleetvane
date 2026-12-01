@@ -37,9 +37,11 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Pagination from '@/components/shared/Pagination';
+import { useCompanyQuotas } from '@/hooks/useCompanyQuotas';
 
 export default function ManagerDrivers() {
   const { state: authState } = useAuth();
+  const { quotas, refreshQuotas } = useCompanyQuotas(!!authState.token);
   const { drivers, setDrivers, vehicles, setVehicles } = useStore();
   const [loading, setLoading] = useState(true);
 
@@ -163,7 +165,7 @@ export default function ManagerDrivers() {
     if (!driverName.trim() || !licenseNumber.trim() || !email.trim() || !phoneNumber.trim()) return;
     setCreating(true);
     try {
-      const isDemoMode = authState.user?.companyId === 1;
+      const isDemoMode = authState.user?.isDemo === true;
       const body: Record<string, string | null> = {
         name: driverName.trim(),
         email: email.trim(),
@@ -197,6 +199,7 @@ export default function ManagerDrivers() {
       setLicenseNumber('');
       setSelectedVehicleId('');
       fetchDrivers();
+      refreshQuotas();
     } catch (err: any) {
       toast.error(err.message || t.common.error);
     } finally {
@@ -254,13 +257,22 @@ export default function ManagerDrivers() {
           </div>
           <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
             <DialogTrigger asChild>
-              <Button
-                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-5 h-10 text-sm inline-flex items-center gap-2 shrink-0"
-                onClick={fetchAvailableVehicles}
-              >
-                <Plus className="w-4 h-4" />
-                Add Driver
-              </Button>
+              {(() => {
+                const currentDrivers = quotas?.driverCount ?? drivers.length;
+                const maxDrivers = quotas?.maxDrivers ?? 20;
+                const atLimit = currentDrivers >= maxDrivers;
+                return (
+                  <Button
+                    disabled={atLimit}
+                    title={atLimit ? `Limit Reached (${currentDrivers}/${maxDrivers})` : undefined}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-5 h-10 text-sm inline-flex items-center gap-2 shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
+                    onClick={fetchAvailableVehicles}
+                  >
+                    <Plus className="w-4 h-4" />
+                    {atLimit ? `Limit Reached (${currentDrivers}/${maxDrivers})` : 'Add Driver'}
+                  </Button>
+                );
+              })()}
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px] rounded-2xl p-6">
               <DialogHeader>
