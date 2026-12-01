@@ -9,4 +9,5 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface IncidentReportRepository extends JpaRepository<IncidentReport, Long> {
     Page<IncidentReport> findByDriverId(Long driverId, Pageable pageable);
+    Page<IncidentReport> findByCompanyId(Long companyId, Pageable pageable);
 }

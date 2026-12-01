@@ -7,6 +7,8 @@ import com.fleetvane.shared.exception.BusinessException;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -25,7 +27,9 @@ public class IncidentController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('MANAGER', 'DRIVER', 'ADMIN')")
-    public Page<IncidentReportDto> getAllIncidents(Pageable pageable, Authentication authentication) {
+    public Page<IncidentReportDto> getAllIncidents(
+            @PageableDefault(size = 25, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            Authentication authentication) {
         Long userId = extractUserId(authentication);
         String role = extractRole(authentication);
         

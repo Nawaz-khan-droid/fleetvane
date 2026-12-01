@@ -97,8 +97,13 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) return false;
 
-        if ("/topic/fleet.vehicles".equals(destination)) {
+        if ("/topic/fleet.vehicles".equals(destination)
+                || "/topic/fleet.devices".equals(destination)
+                || "/topic/fleet.incidents".equals(destination)) {
             return hasRole(authentication, "MANAGER") || hasRole(authentication, "ADMIN");
+        }
+        if ("/topic/simulation.vehicles".equals(destination)) {
+            return user.isDemo() && (hasRole(authentication, "MANAGER") || hasRole(authentication, "ADMIN") || hasRole(authentication, "DRIVER"));
         }
         if (destination.startsWith("/topic/shipment.") && destination.endsWith(".tracking")) {
             String id = destination.substring("/topic/shipment.".length(),
