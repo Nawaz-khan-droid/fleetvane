@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { forwardToBackend } from '@/lib/backendApi';
 
 export async function GET(req: NextRequest) {
-  const response = await forwardToBackend(req, '/api/incidents');
+  const response = await forwardToBackend(req, `/api/incidents${req.nextUrl.search}`);
   
   return NextResponse.json(response.data, {
     status: response.status,

@@ -33,9 +33,10 @@ export async function GET(req: NextRequest) {
       forwardToBackend(req, '/api/drivers')
     ]);
 
-    const shipments = Array.isArray(shipmentsRes.data) ? shipmentsRes.data : [];
-    const incidents = Array.isArray(incidentsRes.data) ? incidentsRes.data : [];
-    const drivers = Array.isArray(driversRes.data) ? driversRes.data : [];
+    const extractList = (d: any) => (Array.isArray(d) ? d : Array.isArray(d?.content) ? d.content : []);
+    const shipments = extractList(shipmentsRes.data);
+    const incidents = extractList(incidentsRes.data);
+    const drivers = extractList(driversRes.data);
 
     // Map shipments
     shipments.slice(0, 5).forEach((s: any) => {
