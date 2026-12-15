@@ -12,6 +12,7 @@ import com.fleetvane.auth.repository.UserRepository;
 import com.fleetvane.shared.entity.Company;
 import com.fleetvane.shared.exception.BusinessException;
 import com.fleetvane.shared.repository.CompanyRepository;
+import com.fleetvane.shared.util.UserCascadeCleanup;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -82,6 +83,13 @@ public class AuthService {
             );
         }
 
+        if (!Boolean.TRUE.equals(request.acceptedTerms())) {
+            throw new BusinessException(
+                    "You must accept the Terms of Use, Privacy Policy, and Platform Disclaimer to create an account.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
         String assignedRole = (userRepository.count() == 0 && "MANAGER".equals(requestedRole)) ? "MANAGER" : "CLIENT";
 
         User user = new User(
@@ -91,6 +99,9 @@ public class AuthService {
                 assignedRole
         );
         user.setStatus("ACTIVE");
+        user.setTermsAccepted(true);
+        user.setTermsAcceptedAt(Instant.now());
+        user.setTermsVersion("beta-2026-12-15");
 
         User savedUser = userRepository.save(user);
         return authenticateAndGenerateTokens(savedUser);
@@ -302,19 +313,21 @@ public class AuthService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException("User not found", HttpStatus.NOT_FOUND));
 
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            throw new BusinessException("Admin account cannot be self-deleted.", HttpStatus.FORBIDDEN);
+        }
+
+        Long ownedCompanyId = "MANAGER".equalsIgnoreCase(user.getRole()) ? user.getCompanyId() : null;
+
         refreshTokenRepository.revokeAllByUser(user.getId(), Instant.now());
         if (jdbcTemplate != null) {
-            jdbcTemplate.update("UPDATE gps_devices SET driver_id = NULL WHERE driver_id = ?", userId);
-            jdbcTemplate.update("UPDATE shipments SET driver_id = NULL WHERE driver_id = ?", userId);
-            jdbcTemplate.update("UPDATE gps_events SET driver_id = NULL WHERE driver_id = ?", userId);
-            jdbcTemplate.update("DELETE FROM driver_shifts WHERE driver_id = ?", userId);
-            jdbcTemplate.update("DELETE FROM incident_reports WHERE driver_id = ?", userId);
-            jdbcTemplate.update("DELETE FROM driver_profiles WHERE user_id = ?", userId);
-            jdbcTemplate.update("DELETE FROM optimization_jobs WHERE requested_by = ?", userId);
-            jdbcTemplate.update("DELETE FROM invitation_tokens WHERE user_id = ?", userId);
-            jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+            UserCascadeCleanup.cleanupUserDependencies(jdbcTemplate, userId);
         }
         userRepository.delete(user);
+        userRepository.flush();
+        if (ownedCompanyId != null && jdbcTemplate != null) {
+            UserCascadeCleanup.cleanupOrphanedCompany(jdbcTemplate, ownedCompanyId, userId, true);
+        }
     }
 
     private String hashToken(String token) {

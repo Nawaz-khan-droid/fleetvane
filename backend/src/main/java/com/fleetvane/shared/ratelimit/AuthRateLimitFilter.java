@@ -37,6 +37,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(AuthRateLimitFilter.class);
 
     static final String[] PROTECTED_PATHS = {"/api/auth/login", "/api/auth/signup"};
+    private static final int MAX_BUCKETS = 2048;
 
     private final RateLimitProperties properties;
     private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
@@ -60,6 +61,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
+        if (buckets.size() >= MAX_BUCKETS) {
+            buckets.clear();
+        }
         Bucket bucket = buckets.computeIfAbsent(clientIp(request), this::newBucket);
         ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
 

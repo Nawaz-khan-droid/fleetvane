@@ -16,5 +16,11 @@ public record SignupRequest(
     @Size(min = 6, message = "Password must be at least 6 characters")
     String password,
     
-    String role
-) {}
+    String role,
+
+    Boolean acceptedTerms
+) {
+    public SignupRequest(String name, String email, String password, String role) {
+        this(name, email, password, role, Boolean.TRUE);
+    }
+}

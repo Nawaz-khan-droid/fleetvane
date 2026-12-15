@@ -36,8 +36,6 @@ public class DataInitializer implements CommandLineRunner {
     private final ShipmentRepository shipmentRepository;
     private final CompanyRepository companyRepository;
     private final PasswordEncoder passwordEncoder;
-    private final String adminEmail;
-    private final String adminPassword;
     private final String managerEmail;
     private final String managerPassword;
     private final String clientEmail;
@@ -49,8 +47,6 @@ public class DataInitializer implements CommandLineRunner {
                            ShipmentRepository shipmentRepository,
                            CompanyRepository companyRepository,
                            PasswordEncoder passwordEncoder,
-                           @Value("${fleetvane.demo.admin-email:admin@fleetvane.com}") String adminEmail,
-                           @Value("${fleetvane.demo.admin-password:Admin123!}") String adminPassword,
                            @Value("${fleetvane.demo.manager-email:manager@fleetvane.com}") String managerEmail,
                            @Value("${fleetvane.demo.manager-password:Manager123!}") String managerPassword,
                            @Value("${fleetvane.demo.client-email:client@fleetvane.com}") String clientEmail,
@@ -61,8 +57,6 @@ public class DataInitializer implements CommandLineRunner {
         this.shipmentRepository = shipmentRepository;
         this.companyRepository = companyRepository;
         this.passwordEncoder = passwordEncoder;
-        this.adminEmail = adminEmail;
-        this.adminPassword = adminPassword;
         this.managerEmail = managerEmail;
         this.managerPassword = managerPassword;
         this.clientEmail = clientEmail;
@@ -83,7 +77,6 @@ public class DataInitializer implements CommandLineRunner {
         log.info("  Fleet Manager     : {} / {}", managerEmail, managerPassword);
         log.info("  Driver            : driver1@fleetvane.com / Driver123!");
         log.info("  Client/Dispatcher : {} / {}", clientEmail, clientPassword);
-        log.info("  Admin             : {} / {}", adminEmail, adminPassword);
         log.info("=================================================================");
     }
 
@@ -116,7 +109,6 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedUsers(Long transportId, Long shipperId) {
-        upsertDemoUser(adminEmail, adminPassword, "System Administrator", "ADMIN", transportId);
         upsertDemoUser(managerEmail, managerPassword, "Operations Manager", "MANAGER", transportId);
         upsertDemoUser(clientEmail, clientPassword, "Demo Client", "CLIENT", shipperId);
 

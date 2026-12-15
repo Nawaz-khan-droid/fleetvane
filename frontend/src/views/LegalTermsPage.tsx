@@ -26,13 +26,13 @@ interface TOCEntry {
 }
 
 const tocEntries: TOCEntry[] = [
-  { id: 'acceptance', label: '1. Independent Beta Operator' },
-  { id: 'scope', label: '2. Purpose & Beta Scope' },
-  { id: 'anti-stalking', label: '3. Lawful Use & Anti-Stalking' },
-  { id: 'free-tier', label: '4. Free-Tier Infrastructure Limits' },
-  { id: 'as-is-disclaimer', label: '5. "AS IS" & Navigation Disclaimer' },
-  { id: 'termination', label: '6. Account Deletion & Governing Law' },
-  { id: 'contact', label: '7. Contact' },
+  { id: 'disclaimer', label: 'Important Disclaimer' },
+  { id: 'prohibited-use', label: 'Prohibited Use & Termination' },
+  { id: 'scope', label: '1. Purpose, Demo & Eligibility' },
+  { id: 'free-tier', label: '2. Free-Tier & 30-Day Retention' },
+  { id: 'liability', label: '3. Limitation of Liability' },
+  { id: 'governing-law', label: '4. Governing Law' },
+  { id: 'contact', label: '5. Contact' },
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -48,7 +48,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 export default function LegalTermsPage() {
   const { navigate } = useRouter();
-  const [activeSection, setActiveSection] = useState<string>('acceptance');
+  const [activeSection, setActiveSection] = useState<string>('disclaimer');
 
   const handleIntersection = useCallback((entries: IntersectionObserverEntry[]) => {
     for (const entry of entries) {
@@ -91,21 +91,21 @@ export default function LegalTermsPage() {
         </div>
       </header>
 
-      <div className="bg-gradient-to-b from-emerald-50/70 to-transparent dark:from-emerald-950/30 dark:to-transparent border-b">
+      <div className="bg-gradient-to-b from-amber-50/70 to-transparent dark:from-amber-950/20 dark:to-transparent border-b">
         <div className={theme.layout.container}>
           <motion.div className="py-10 md:py-14" initial="hidden" animate="visible" variants={fadeIn}>
-            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-sm font-medium mb-3">
+            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-sm font-medium mb-3">
               <Calendar className="h-4 w-4" />
               <span>Last Updated: December 15, 2026 &middot; Non-Commercial Beta</span>
             </div>
             <div className="flex items-center gap-4 mb-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-emerald-100 dark:bg-emerald-900/50">
-                <FileText className="h-7 w-7 text-emerald-700 dark:text-emerald-400" />
+              <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-amber-100 dark:bg-amber-900/40">
+                <FileText className="h-7 w-7 text-amber-700 dark:text-amber-400" />
               </div>
               <div>
-                <h1 className={`${theme.typography.h2} ${theme.darkMode.headingText}`}>Terms of Use</h1>
+                <h1 className={`${theme.typography.h2} ${theme.darkMode.headingText}`}>Terms of Use &amp; Platform Disclaimer</h1>
                 <p className={`text-slate-500 mt-1 ${theme.typography.caption}`}>
-                  [APP_NAME] — Independent Developer Beta Project (Maharashtra, India)
+                  FleetVane — Independent Group Software Project (Maharashtra, India)
                 </p>
               </div>
             </div>
@@ -154,86 +154,119 @@ export default function LegalTermsPage() {
               <Card className="shadow-none border-slate-200 dark:border-slate-700">
                 <CardContent className="pt-6 space-y-8">
                   <motion.div variants={fadeIn}>
-                    <Section id="acceptance" title="1. Independent Beta Operator Notice">
-                      <p>
-                        By accessing or using <strong>[APP_NAME]</strong>, you agree to these Terms of Use.{' '}
-                        <strong>[APP_NAME]</strong> is a non-commercial, personal/hobby beta project operated by{' '}
-                        <strong>[DEVELOPER_NAME]</strong>, an individual developer based in <strong>Maharashtra, India</strong> (contact:{' '}
-                        <strong>[PRIVACY_EMAIL]</strong>). It is not offered by any registered company or commercial logistics provider.
-                        You must be at least <strong>18 years old</strong> to use this platform.
-                      </p>
+                    <Section id="disclaimer" title="IMPORTANT DISCLAIMER — READ BEFORE USING THIS PLATFORM">
+                      <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 p-5 space-y-3 text-sm text-slate-700 dark:text-slate-300">
+                        <p>
+                          <strong>1. Independent Group Project:</strong> This application is an independent group software project developed
+                          for educational, portfolio, and testing purposes, maintained by <strong>Nawaz Khan</strong> (GitHub:{' '}
+                          <a href="https://github.com/Nawaz-khan-droid" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
+                            https://github.com/Nawaz-khan-droid
+                          </a>
+                          , Contact: <strong>nawazkhanwork@gmail.com</strong>), based in <strong>Maharashtra, India</strong>. It is not
+                          operated by a registered company or commercial enterprise.
+                        </p>
+                        <p>
+                          <strong>2. Provided &quot;AS IS&quot; Without Warranties:</strong> This platform is provided strictly on an &quot;AS IS&quot; and
+                          &quot;AS AVAILABLE&quot; basis for software testing, educational, and demonstration purposes. The developer makes no guarantees
+                          regarding server uptime, cold-start delays, data permanence, or uninterrupted availability.
+                        </p>
+                        <p>
+                          <strong>3. Non-Realtime / Simulated Telemetry &amp; Routing:</strong> GPS telemetry (received via Traccar Client), map visuals,
+                          and OSRM / Google route calculations are not real-time and are intended strictly for periodic testing and route simulation.
+                          Location updates may be delayed, batched, or cached, and map/routing data may be inaccurate. <strong>Never rely on this
+                          platform for live vehicle monitoring, emergency response, safety-critical dispatch, or turn-by-turn navigation.</strong>
+                        </p>
+                        <p>
+                          <strong>4. Lawful Use &amp; Anti-Tracking Rule:</strong> You agree to connect Traccar Client only to test devices or vehicles
+                          you own or have explicit legal permission to use. Tracking any person or vehicle without their consent is strictly prohibited
+                          and is your sole legal responsibility.
+                        </p>
+                        <p>
+                          <strong>5. Data Collection &amp; Instant Self-Service Deletion:</strong> By creating an account, you consent to the collection
+                          of your name, email address, optional phone number, and test GPS telemetry data, which are processed using Supabase, Render,
+                          our Maps provider, and OSRM. Users can permanently erase their account and all associated telemetry records immediately via the{' '}
+                          <strong>Danger Zone in Settings / Profile</strong> (<code>DELETE /api/auth/account</code>), or by emailing{' '}
+                          <strong>nawazkhanwork@gmail.com</strong>.
+                        </p>
+                      </div>
                     </Section>
 
                     <Separator className="my-6" />
 
-                    <Section id="scope" title="2. Purpose & Beta Scope">
-                      <p>
-                        [APP_NAME] provides experimental multi-tenant fleet workflows (`CLIENT`, `DRIVER`, `MANAGER`, `ADMIN`) including
-                        shipment booking, FTL capacity checks, QR pickup checks, Proof of Delivery, Google Maps / Leaflet routing corridors,
-                        demo vehicle simulation, and Traccar Client HTTP/HTTPS GPS ingestion (`/api/gps/ping`). No paid plans or SLAs apply.
-                      </p>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="anti-stalking" title="3. Lawful Use & Anti-Stalking Policy">
-                      <ul className="list-disc list-inside ml-4 space-y-1.5">
+                    <Section id="prohibited-use" title="PROHIBITED USE & ACCOUNT TERMINATION">
+                      <ol className="list-decimal list-inside space-y-2.5 text-sm">
                         <li>
-                          <strong>Explicit Consent Mandatory:</strong> You are strictly prohibited from installing, linking, or running
-                          Traccar Client on any smartphone or vehicle without the explicit, informed consent of the device owner and driver.
-                          Covert tracking or stalking is prohibited.
+                          <strong>Strict Prohibition on Unauthorized Tracking:</strong> This platform is intended solely for lawful software
+                          testing, personal device tracking, and authorized fleet simulation. You must never install Traccar Client or transmit
+                          telemetry from any phone, vehicle, or asset without the explicit legal consent of its owner and operator. Stalking, covert
+                          surveillance, or any unlawful monitoring is strictly prohibited.
                         </li>
-                        <li>Do not attempt to bypass tenant isolation, rate limits, quotas, or abuse third-party map/OSRM APIs.</li>
-                      </ul>
+                        <li>
+                          <strong>No System Abuse:</strong> You agree not to flood, scrape, reverse-engineer, or overload the platform&apos;s telemetry
+                          ingestion endpoints (<code>/api/gps/ping</code>), authentication system, or third-party integrations (Supabase, Render, Maps API, and OSRM).
+                        </li>
+                        <li>
+                          <strong>Right to Suspend &amp; Wipe Data:</strong> The developer reserves the right, at sole discretion and without prior
+                          notice, to suspend or permanently terminate any account, block any device identifier, and delete associated telemetry data if
+                          misuse, illegal activity, or excessive resource abuse is suspected or reported.
+                        </li>
+                        <li>
+                          <strong>User Responsibility &amp; Indemnification:</strong> You are solely responsible for all data transmitted through your
+                          account and devices. You agree to indemnify and hold harmless <strong>Nawaz Khan</strong> from any legal claims, liabilities,
+                          or damages resulting from your misuse of the platform or violation of applicable laws.
+                        </li>
+                      </ol>
                     </Section>
 
                     <Separator className="my-6" />
 
-                    <Section id="free-tier" title="4. Free-Tier Infrastructure Limitations">
+                    <Section id="scope" title="1. Purpose, Live Demo & Eligibility">
+                      <p>
+                        You must be at least <strong>18 years old</strong> to create an account. Pre-loaded demo accounts allow visitors and
+                        recruiters to explore FleetVane workflows cleanly in one click, while real public signups require explicit acceptance of these Terms
+                        and Disclaimer (logged with a UTC consent timestamp). Administrator credentials are private to deployment configuration and never
+                        exposed for public demo use.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="free-tier" title="2. Free-Tier Infrastructure & 30-Day Telemetry Cleanup">
                       <p>
                         Hosted on free/hobby infrastructure (Render Free Tier + Supabase PostgreSQL), inactive instances spin down after
-                        15 minutes (25–45s+ cold starts) and rely on external routing/map providers (`router.project-osrm.org`, Google Maps,
-                        MapTiler/OSM) that may rate-limit or lag. Do not rely on this beta as your sole system of record.
+                        15 minutes (25–45s+ cold starts). Historical <code>gps_events</code> test telemetry is automatically purged after{' '}
+                        <strong>30 days</strong> to keep free-tier storage bounded. Do not use this beta as a commercial system of record.
                       </p>
                     </Section>
 
                     <Separator className="my-6" />
 
-                    <Section id="as-is-disclaimer" title='5. "AS IS" Warranty & Navigation / Emergency Disclaimer'>
+                    <Section id="liability" title="3. Limitation of Liability">
                       <p className="font-medium text-slate-800 dark:text-slate-200">
-                        [APP_NAME] IS PROVIDED BY [DEVELOPER_NAME] STRICTLY &quot;AS IS&quot; AND &quot;AS AVAILABLE&quot; WITHOUT ANY
-                        WARRANTIES OR UPTIME GUARANTEES.
-                      </p>
-                      <p>
-                        GPS coordinates, OSRM routes, map visuals, and ETAs may experience inaccuracies, cold-start latency, or packet loss.{' '}
-                        <strong>
-                          Never rely on [APP_NAME] for emergency response, life-safety dispatch, medical transport, or turn-by-turn vehicle
-                          navigation.
-                        </strong>{' '}
-                        Drivers must always obey real-world road signs and traffic laws. [DEVELOPER_NAME] is not liable for any direct,
-                        indirect, incidental, or consequential damages arising from use of this beta software.
+                        TO THE MAXIMUM EXTENT PERMITTED UNDER INDIAN LAW, NAWAZ KHAN AND CONTRIBUTORS HOLD NO LIABILITY FOR ANY DIRECT,
+                        INDIRECT, INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES ARISING FROM USE OR DOWNTIME OF THIS PROJECT.
                       </p>
                     </Section>
 
                     <Separator className="my-6" />
 
-                    <Section id="termination" title="6. Account Deletion & Governing Law">
+                    <Section id="governing-law" title="4. Governing Law">
                       <p>
-                        You can delete your account anytime in Profile settings (`DELETE /api/auth/account`) or by emailing{' '}
-                        <strong>[PRIVACY_EMAIL]</strong> (fulfilled within 7 calendar days). Governed by the laws of <strong>India</strong>{' '}
-                        (IT Act, 2000 &amp; DPDP Act, 2023), subject to courts in <strong>Maharashtra, India</strong>.
+                        Governed by the laws of <strong>India</strong> (IT Act, 2000 &amp; DPDP Act, 2023), subject to the exclusive jurisdiction of
+                        courts in <strong>Maharashtra, India</strong>.
                       </p>
                     </Section>
 
                     <Separator className="my-6" />
 
-                    <Section id="contact" title="7. Contact">
+                    <Section id="contact" title="5. Contact">
                       <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-5 space-y-2">
-                        <p className="font-medium text-slate-800 dark:text-slate-200">[DEVELOPER_NAME] — Maharashtra, India</p>
+                        <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan — Maharashtra, India</p>
+                        <p className="text-xs text-slate-500">GitHub: https://github.com/Nawaz-khan-droid</p>
                         <div className="flex items-center gap-2 text-sm">
                           <Mail className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <a href="mailto:[PRIVACY_EMAIL]" className="text-emerald-700 dark:text-emerald-400 hover:underline">
-                            [PRIVACY_EMAIL]
+                          <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline">
+                            nawazkhanwork@gmail.com
                           </a>
                         </div>
                       </div>
@@ -255,8 +288,8 @@ export default function LegalTermsPage() {
 
       <footer className="mt-auto border-t bg-slate-900 text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-slate-500">[APP_NAME] &middot; Independent Project by [DEVELOPER_NAME]</p>
-          <p className="text-xs text-slate-600">Maharashtra, India &middot; [PRIVACY_EMAIL]</p>
+          <p className="text-sm text-slate-500">FleetVane &middot; Independent Group Project (Nawaz Khan)</p>
+          <p className="text-xs text-slate-600">Maharashtra, India &middot; nawazkhanwork@gmail.com</p>
         </div>
       </footer>
     </div>

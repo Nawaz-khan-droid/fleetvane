@@ -66,6 +66,9 @@ fleetvane:
     capacity: ${AUTH_RATE_LIMIT_CAPACITY:20}
     refill-minutes: ${AUTH_RATE_LIMIT_REFILL_MINUTES:1}
 
+  retention:
+    gps-events-days: ${GPS_EVENTS_RETENTION_DAYS:30}
+
 # ── Actuator & Observability ──
 management:
   endpoints:

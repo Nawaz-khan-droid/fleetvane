@@ -30,6 +30,7 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,10 +45,14 @@ export default function SignupPage() {
     if (!password) { setError('Password is required'); return; }
     if (password.length < 8) { setError('Password must be at least 8 characters'); return; }
     if (password !== confirmPassword) { setError('Passwords do not match'); return; }
+    if (!acceptedTerms) {
+      setError('You must accept the Terms of Use, Privacy Policy, and Platform Disclaimer before creating an account.');
+      return;
+    }
 
     try {
       setLoading(true);
-      await signup(name, email, password);
+      await signup(name, email, password, acceptedTerms);
       toast.success('Account created successfully');
       // After signup, take them to the workspace setup onboarding
       navigate('/onboarding');
@@ -204,10 +209,27 @@ export default function SignupPage() {
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 pt-1">
-              <Checkbox id="terms" required />
-              <label htmlFor="terms" className="text-sm font-medium leading-none text-slate-600 dark:text-slate-400 peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                I agree to the <a href="/terms" className="text-blue-600 hover:underline">Terms of Service</a>
+            <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 p-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed space-y-1">
+              <p className="font-semibold text-amber-800 dark:text-amber-300">
+                Important Disclaimer (Non-Commercial Beta)
+              </p>
+              <p>
+                Independent group educational/testing project provided &quot;AS IS&quot; — not for emergency or turn-by-turn navigation. Connect Traccar Client only to devices you own or have explicit consent to track. GPS history auto-cleans after 30 days, or delete everything anytime via Danger Zone in Settings.
+              </p>
+            </div>
+
+            <div className="flex items-start space-x-2.5 pt-1">
+              <Checkbox
+                id="terms"
+                checked={acceptedTerms}
+                onCheckedChange={(checked) => setAcceptedTerms(checked === true)}
+                className="mt-0.5"
+              />
+              <label htmlFor="terms" className="text-xs sm:text-sm leading-snug text-slate-600 dark:text-slate-400 cursor-pointer">
+                I confirm I am 18+ and agree to the{' '}
+                <a href="/terms" className="text-blue-600 hover:underline font-medium">Terms &amp; Platform Disclaimer</a>{' '}
+                and{' '}
+                <a href="/privacy" className="text-blue-600 hover:underline font-medium">Privacy Policy</a>.
               </label>
             </div>
 

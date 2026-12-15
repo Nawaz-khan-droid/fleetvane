@@ -27,6 +27,7 @@ public class RoadRouteService {
 
     private static final Logger log = LoggerFactory.getLogger(RoadRouteService.class);
     private static final String GOOGLE_ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
+    private static final int MAX_CACHE_ENTRIES = 256;
 
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
@@ -89,7 +90,14 @@ public class RoadRouteService {
             resolved = fetchOsrmFallback(pickupLat, pickupLon, deliveryLat, deliveryLon);
         }
 
-        cache.put(cacheKey, new CacheEntry(resolved, Instant.now().plus(Duration.ofMinutes(cacheTtlMinutes))));
+        Instant now = Instant.now();
+        if (cache.size() >= MAX_CACHE_ENTRIES) {
+            cache.entrySet().removeIf(entry -> !entry.getValue().expiresAt().isAfter(now));
+            if (cache.size() >= MAX_CACHE_ENTRIES) {
+                cache.clear();
+            }
+        }
+        cache.put(cacheKey, new CacheEntry(resolved, now.plus(Duration.ofMinutes(cacheTtlMinutes))));
         return resolved;
     }
 

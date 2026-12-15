@@ -66,20 +66,24 @@ public class AuthController {
         response.addHeader("Set-Cookie", cookieHeader.toString());
     }
 
+    private void clearRefreshTokenCookie(HttpServletRequest request, HttpServletResponse response) {
+        boolean secure = request.isSecure() || "https".equalsIgnoreCase(request.getScheme());
+        StringBuilder cookieHeader = new StringBuilder();
+        cookieHeader.append("refresh_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax");
+        if (secure) {
+            cookieHeader.append("; Secure");
+        }
+        response.addHeader("Set-Cookie", cookieHeader.toString());
+    }
+
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         Cookie cookie = WebUtils.getCookie(request, "refresh_token");
         if (cookie != null) {
             authService.logout(cookie.getValue());
         }
-        
-        Cookie deleteCookie = new Cookie("refresh_token", null);
-        deleteCookie.setMaxAge(0);
-        deleteCookie.setPath("/");
-        deleteCookie.setHttpOnly(true);
-        deleteCookie.setSecure(true);
-        response.addCookie(deleteCookie);
-        
+
+        clearRefreshTokenCookie(request, response);
         return ResponseEntity.ok().build();
     }
 
@@ -124,14 +128,7 @@ public class AuthController {
         
         Long userId = Long.parseLong(authentication.getName());
         authService.deleteAccount(userId);
-        
-        Cookie deleteCookie = new Cookie("refresh_token", null);
-        deleteCookie.setMaxAge(0);
-        deleteCookie.setPath("/");
-        deleteCookie.setHttpOnly(true);
-        deleteCookie.setSecure(true);
-        response.addCookie(deleteCookie);
-        
+        clearRefreshTokenCookie(request, response);
         return ResponseEntity.noContent().build();
     }
 }

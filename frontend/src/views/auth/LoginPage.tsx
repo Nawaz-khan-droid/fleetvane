@@ -145,7 +145,7 @@ export default function LoginPage() {
 
           {/* Demo quick-fill */}
           <div className="mb-6">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Quick Demo Access</p>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Try Live Demo (Pre-loaded Fleet)</p>
             <div className="flex gap-2">
               {demoAccounts.map((acc) => (
                 <button
@@ -233,13 +233,18 @@ export default function LoginPage() {
             </button>
           </p>
 
-          <div className="mt-4 text-center">
+          <div className="mt-4 text-center space-y-2">
             <button
               onClick={() => navigate('/')}
               className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
             >
               ← {t.nav.backToHome}
             </button>
+            <div className="text-[11px] text-slate-400 space-x-3">
+              <a href="/terms" className="hover:underline">Terms &amp; Disclaimer</a>
+              <span>&middot;</span>
+              <a href="/privacy" className="hover:underline">Privacy Policy</a>
+            </div>
           </div>
         </motion.div>
       </div>

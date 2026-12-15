@@ -135,7 +135,43 @@ class AuthServiceTest {
         assertNotNull(result);
         assertEquals("signup_jwt", result.response().accessToken());
         verify(userRepository).save(argThat(u ->
-                "CLIENT".equals(u.getRole()) && "ACTIVE".equals(u.getStatus())
+                "CLIENT".equals(u.getRole())
+                        && "ACTIVE".equals(u.getStatus())
+                        && u.isTermsAccepted()
+                        && u.getTermsAcceptedAt() != null
+                        && "beta-2026-12-15".equals(u.getTermsVersion())
         ));
+    }
+
+    @Test
+    void testSignup_RejectsMissingConsent() {
+        SignupRequest request = new SignupRequest("New Shipper", "noconsent@fleetvane.com", "Password123!", "CLIENT", false);
+        when(userRepository.findByEmail(request.email())).thenReturn(Optional.empty());
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> authService.signup(request));
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void testDeleteAccount_RejectsAdminSelfDeletion() {
+        User adminUser = new User("admin@fleetvane.com", "hash", "Admin", "ADMIN");
+        adminUser.setId(99L);
+        when(userRepository.findById(99L)).thenReturn(Optional.of(adminUser));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> authService.deleteAccount(99L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(userRepository, never()).delete(any());
+    }
+
+    @Test
+    void testDeleteAccount_DeletesNonAdminCleanly() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        authService.deleteAccount(1L);
+
+        verify(refreshTokenRepository).revokeAllByUser(eq(1L), any());
+        verify(userRepository).delete(user);
+        verify(userRepository).flush();
     }
 }

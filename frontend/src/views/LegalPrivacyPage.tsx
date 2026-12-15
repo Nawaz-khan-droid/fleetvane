@@ -26,16 +26,16 @@ interface TOCEntry {
 }
 
 const tocEntries: TOCEntry[] = [
-  { id: 'introduction', label: '1. Independent Developer Notice' },
+  { id: 'introduction', label: '1. Independent Project Identity' },
   { id: 'age-requirement', label: '2. Age Requirement (18+)' },
   { id: 'data-collected', label: '3. Data Actually Collected' },
-  { id: 'personal-information', label: '3.1 Account & Fleet Data' },
+  { id: 'personal-information', label: '3.1 Account & Consent Data' },
   { id: 'location-data', label: '3.2 Traccar GPS Telemetry' },
   { id: 'tokens', label: '3.3 Auth Tokens & Storage' },
-  { id: 'consent-anti-stalking', label: '4. Consent & Anti-Stalking Policy' },
+  { id: 'security', label: '4. Security & Anti-Stalking' },
   { id: 'subprocessors', label: '5. Third-Party Sub-Processors' },
-  { id: 'data-retention', label: '6. Data Retention' },
-  { id: 'dpdp-rights', label: '7. DPDP Rights & 7-Day Deletion' },
+  { id: 'data-retention', label: '6. 30-Day Auto-Cleanup' },
+  { id: 'dpdp-rights', label: '7. Danger Zone & DPDP Rights' },
   { id: 'contact-information', label: '8. Contact' },
 ];
 
@@ -122,7 +122,7 @@ export default function LegalPrivacyPage() {
               <div>
                 <h1 className={`${theme.typography.h2} ${theme.darkMode.headingText}`}>Privacy Policy</h1>
                 <p className={`text-slate-500 mt-1 ${theme.typography.caption}`}>
-                  [APP_NAME] — Independent Developer Beta Project (Maharashtra, India)
+                  FleetVane — Independent Group Software Project (Maharashtra, India)
                 </p>
               </div>
             </div>
@@ -171,19 +171,22 @@ export default function LegalPrivacyPage() {
               <Card className="shadow-none border-slate-200 dark:border-slate-700">
                 <CardContent className="pt-6 space-y-8">
                   <motion.div variants={fadeIn}>
-                    <Section id="introduction" title="1. Independent Developer Notice">
+                    <Section id="introduction" title="1. Independent Project Identity">
                       <p>
-                        <strong>[APP_NAME]</strong> is an independent, non-commercial personal/hobby beta project operated by{' '}
-                        <strong>[DEVELOPER_NAME]</strong>, an individual developer based in <strong>Maharashtra, India</strong>.
-                        This project is not operated by a registered company or corporate entity.
+                        This application is an independent group software project developed for educational, portfolio, and testing
+                        purposes, maintained by <strong>Nawaz Khan</strong> (GitHub:{' '}
+                        <a href="https://github.com/Nawaz-khan-droid" target="_blank" rel="noreferrer" className="text-emerald-700 dark:text-emerald-400 hover:underline">
+                          https://github.com/Nawaz-khan-droid
+                        </a>
+                        ), based in <strong>Maharashtra, India</strong>. It is not operated by a registered company or commercial enterprise.
                       </p>
                       <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4 mt-2 space-y-1">
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <p className="font-medium text-slate-800 dark:text-slate-200">[DEVELOPER_NAME]</p>
+                          <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan</p>
                         </div>
                         <p className="text-sm text-slate-600 dark:text-slate-400 ml-6">Maharashtra, India</p>
-                        <p className="text-sm text-emerald-700 dark:text-emerald-400 ml-6 font-medium">[PRIVACY_EMAIL]</p>
+                        <p className="text-sm text-emerald-700 dark:text-emerald-400 ml-6 font-medium">nawazkhanwork@gmail.com</p>
                       </div>
                     </Section>
 
@@ -191,18 +194,18 @@ export default function LegalPrivacyPage() {
 
                     <Section id="age-requirement" title="2. Age Requirement (18+)">
                       <p>
-                        This beta software is intended strictly for users aged <strong>18 years or older</strong>. We do not
-                        knowingly collect data from anyone under 18. If a minor has submitted personal data, email{' '}
-                        <span className="font-medium text-emerald-700 dark:text-emerald-400">[PRIVACY_EMAIL]</span> for prompt removal.
+                        This platform is intended strictly for individuals aged <strong>18 years or older</strong>. We do not
+                        knowingly collect data from minors under 18. If a minor has submitted personal data, email{' '}
+                        <span className="font-medium text-emerald-700 dark:text-emerald-400">nawazkhanwork@gmail.com</span> for prompt deletion.
                       </p>
                     </Section>
 
                     <Separator className="my-6" />
 
                     <Section id="data-collected" title="3. Data Actually Collected & Stored">
-                      <SubSection id="personal-information" title="3.1 Account, Fleet & Shipment Data">
+                      <SubSection id="personal-information" title="3.1 Account, Consent & Fleet Data">
                         <ul className="list-disc list-inside ml-4 space-y-1.5">
-                          <li><strong>Account Data (<code>users</code>):</strong> Full name, email address, optional phone number, role (<code>CLIENT</code>, <code>DRIVER</code>, <code>MANAGER</code>, <code>ADMIN</code>), status, demo flag, and <code>BCrypt</code>-hashed password.</li>
+                          <li><strong>Account Data (<code>users</code>):</strong> Full name, email address, optional phone number, role (<code>CLIENT</code>, <code>DRIVER</code>, <code>MANAGER</code>, <code>ADMIN</code>), status, demo flag, <code>BCrypt</code>-hashed password, and logged signup consent (<code>terms_accepted</code>, <code>terms_accepted_at</code>, <code>terms_version</code>).</li>
                           <li><strong>Organization &amp; Driver Data (<code>companies</code>, <code>driver_profiles</code>):</strong> Organization name, resource quotas, and driver license numbers / assigned vehicle IDs.</li>
                           <li><strong>Fleet, Shipment &amp; PoD Data (<code>vehicles</code>, <code>depots</code>, <code>shipments</code>, <code>incident_reports</code>):</strong> Plate numbers, capacities, pickup/dropoff coordinates, package weight/dimensions, one-time QR pickup tokens, delay descriptions, and Proof of Delivery package photos &amp; signatures stored as Base64 text.</li>
                         </ul>
@@ -227,24 +230,20 @@ export default function LegalPrivacyPage() {
 
                       <SubSection id="tokens" title="3.3 Authentication Tokens & Browser Storage">
                         <ul className="list-disc list-inside ml-4 space-y-1.5">
-                          <li>Short-lived 15-minute JWT access tokens stored in <code>localStorage</code> (<code>fv_token</code>)</li>
-                          <li>7-day refresh tokens stored SHA-256 hashed in PostgreSQL and sent as an <code>HttpOnly</code> cookie</li>
-                          <li>48-hour SHA-256 hashed driver invitation tokens</li>
+                          <li>Short-lived 15-minute JWT access tokens held in <code>localStorage</code> (<code>fleetvane_token</code>) and cleared immediately upon logout or account deletion.</li>
+                          <li>7-day refresh tokens stored SHA-256 hashed in PostgreSQL and sent as an <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie.</li>
+                          <li>48-hour SHA-256 hashed driver invitation tokens.</li>
                         </ul>
                       </SubSection>
                     </Section>
 
                     <Separator className="my-6" />
 
-                    <Section id="consent-anti-stalking" title="4. Testing/Simulation Scope & Anti-Stalking Rule">
-                      <p>
-                        [APP_NAME] is a beta fleet-coordination, testing, and simulation application.{' '}
-                        <strong>
-                          Users and administrators are strictly prohibited from installing or connecting Traccar Client on any phone or
-                          vehicle without the explicit, informed consent of the device owner/driver.
-                        </strong>{' '}
-                        Covert surveillance or stalking is strictly forbidden.
-                      </p>
+                    <Section id="security" title="4. Security Practices & Anti-Stalking Rule">
+                      <ul className="list-disc list-inside ml-4 space-y-1.5">
+                        <li><strong>Password &amp; Access Security:</strong> Passwords are hashed using <code>BCrypt</code>. Database access runs strictly through authenticated Spring Boot APIs with JWT role/tenant checks and endpoint rate limiting (client-side Supabase PostgREST keys are not used).</li>
+                        <li><strong>Anti-Stalking Rule:</strong> Users and administrators are strictly prohibited from installing or connecting Traccar Client on any phone or vehicle without explicit informed consent of the owner/driver. Reported abuse results in immediate suspension and telemetry deletion.</li>
+                      </ul>
                     </Section>
 
                     <Separator className="my-6" />
@@ -262,24 +261,23 @@ export default function LegalPrivacyPage() {
 
                     <Separator className="my-6" />
 
-                    <Section id="data-retention" title="6. Data Retention">
+                    <Section id="data-retention" title="6. 30-Day Automatic Telemetry Cleanup & Retention">
                       <ul className="list-disc list-inside ml-4 space-y-1.5">
+                        <li><strong>Automatic 30-Day Purge:</strong> A scheduled backend cleanup job automatically deletes historical <code>gps_events</code> telemetry older than <strong>30 days</strong> (as well as expired tokens) to keep Supabase storage compact and prevent stale location retention.</li>
                         <li><strong>Latest Position (<code>gps_devices</code>):</strong> Overwritten on every valid ping.</li>
-                        <li><strong>Historical Breadcrumbs (<code>gps_events</code>):</strong> Stored permanently in Supabase PostgreSQL after delivery completion until deleted upon request or with the parent vehicle/account.</li>
                         <li><strong>Tokens &amp; Caches:</strong> Refresh tokens expire in 7 days; invite tokens in 48 hours; in-memory route corridor cache in 10 minutes.</li>
                       </ul>
                     </Section>
 
                     <Separator className="my-6" />
 
-                    <Section id="dpdp-rights" title="7. India DPDP Act Rights & 7-Day Deletion">
+                    <Section id="dpdp-rights" title="7. Danger Zone Deletion & India DPDP Act Rights">
                       <p>
-                        Under India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act), you may access, correct, withdraw
-                        consent for, or delete your personal data:
+                        Under India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act), you remain in full control of your data:
                       </p>
                       <ul className="list-disc list-inside ml-4 space-y-1.5">
-                        <li>Stop GPS pings anytime by turning off Traccar Client or deleting your device in-app.</li>
-                        <li>Delete your account directly via Profile settings, or email <strong>[PRIVACY_EMAIL]</strong> for full account and telemetry deletion fulfilled within <strong>7 calendar days</strong>.</li>
+                        <li><strong>Danger Zone Instant Erasure:</strong> Users can permanently erase their account and all associated telemetry records immediately via the <strong>Danger Zone in Profile / Settings</strong> (<code>DELETE /api/auth/account</code>), which cascade-deletes linked Traccar device IDs, saved routes, GPS logs, and session tokens.</li>
+                        <li><strong>Email Deletion (7-Day SLA):</strong> You can also email <strong>nawazkhanwork@gmail.com</strong> from your registered email address for complete deletion within <strong>7 calendar days</strong>.</li>
                       </ul>
                     </Section>
 
@@ -287,11 +285,12 @@ export default function LegalPrivacyPage() {
 
                     <Section id="contact-information" title="8. Contact">
                       <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-5 space-y-2">
-                        <p className="font-medium text-slate-800 dark:text-slate-200">[DEVELOPER_NAME] — Maharashtra, India</p>
+                        <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan — Maharashtra, India</p>
+                        <p className="text-xs text-slate-500">GitHub: https://github.com/Nawaz-khan-droid</p>
                         <div className="flex items-center gap-2 text-sm">
                           <Mail className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <a href="mailto:[PRIVACY_EMAIL]" className="text-emerald-700 dark:text-emerald-400 hover:underline">
-                            [PRIVACY_EMAIL]
+                          <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline">
+                            nawazkhanwork@gmail.com
                           </a>
                         </div>
                       </div>
@@ -313,8 +312,8 @@ export default function LegalPrivacyPage() {
 
       <footer className="mt-auto border-t bg-slate-900 text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-slate-500">[APP_NAME] &middot; Independent Project by [DEVELOPER_NAME]</p>
-          <p className="text-xs text-slate-600">Maharashtra, India &middot; [PRIVACY_EMAIL]</p>
+          <p className="text-sm text-slate-500">FleetVane &middot; Independent Group Project (Nawaz Khan)</p>
+          <p className="text-xs text-slate-600">Maharashtra, India &middot; nawazkhanwork@gmail.com</p>
         </div>
       </footer>
     </div>

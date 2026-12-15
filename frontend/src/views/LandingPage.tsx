@@ -161,9 +161,9 @@ export default function LandingPage() {
   }, []);
 
   const openContactSales = useCallback(() => {
-    const subject = encodeURIComponent('FleetVane Sales Inquiry');
-    const body = encodeURIComponent('Hi FleetVane team,\n\nI would like to learn more about FleetVane for my fleet operations.\n\nThank you!');
-    window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=fleetvaneinfo@gmail.com&su=${subject}&body=${body}`, '_blank');
+    const subject = encodeURIComponent('FleetVane Project Inquiry');
+    const body = encodeURIComponent('Hi Nawaz,\n\nI would like to reach out regarding the FleetVane project.\n\nThank you!');
+    window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=nawazkhanwork@gmail.com&su=${subject}&body=${body}`, '_blank');
   }, []);
 
   return (
@@ -207,7 +207,7 @@ export default function LandingPage() {
                 Login / Sign Up
               </Button>
               <Button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-sm px-6" onClick={() => setDemoOpen(true)}>
-                Book a Demo
+                Try Live Demo
               </Button>
             </div>
 
@@ -237,7 +237,7 @@ export default function LandingPage() {
                 Login / Sign Up
               </Button>
               <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm" onClick={() => { setDemoOpen(true); setMobileOpen(false); }}>
-                Book a Demo
+                Try Live Demo
               </Button>
             </div>
           </motion.div>
@@ -263,10 +263,13 @@ export default function LandingPage() {
                 {t.landing.heroSubtitle}
               </motion.p>
 
-              <motion.div variants={fadeUp} className="flex justify-center pt-4">
+              <motion.div variants={fadeUp} className="flex flex-col sm:flex-row justify-center items-center gap-3 pt-4">
                 <Button size="lg" onClick={() => navigate('/signup')} className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-10 py-6 text-lg rounded-xl shadow-sm transition-transform active:scale-95 flex items-center justify-center gap-2">
                   {t.landing.heroCta}
                   <ArrowRight className="w-5 h-5" />
+                </Button>
+                <Button size="lg" variant="outline" onClick={() => setDemoOpen(true)} className="border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold px-7 py-6 text-base rounded-xl shadow-sm">
+                  Try Live Demo (Pre-loaded Fleet)
                 </Button>
               </motion.div>
             </motion.div>
@@ -466,10 +469,10 @@ export default function LandingPage() {
           </div>
 
           <div className="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500 dark:text-slate-500">
-            <div>{t.brand.copyright}</div>
+            <div>FleetVane &middot; Independent Group Educational Project (Nawaz Khan, Maharashtra, India)</div>
             <div className="flex items-center gap-8">
               <button type="button" onClick={() => navigate('/privacy')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Privacy Policy</button>
-              <button type="button" onClick={() => navigate('/terms')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms of Service</button>
+              <button type="button" onClick={() => navigate('/terms')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms &amp; Disclaimer</button>
             </div>
           </div>
         </div>

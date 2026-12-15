@@ -12,6 +12,7 @@ import com.fleetvane.shared.entity.Company;
 import com.fleetvane.shared.exception.BusinessException;
 import com.fleetvane.shared.exception.ResourceNotFoundException;
 import com.fleetvane.shared.repository.CompanyRepository;
+import com.fleetvane.shared.util.UserCascadeCleanup;
 import com.fleetvane.tracking.entity.GpsDevice;
 import com.fleetvane.tracking.repository.GpsDeviceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -419,38 +420,14 @@ public class AdminService {
         }
 
         if (jdbcTemplate != null) {
-            jdbcTemplate.update("UPDATE gps_devices SET driver_id = NULL WHERE driver_id = ?", targetUserId);
-            jdbcTemplate.update("UPDATE shipments SET driver_id = NULL WHERE driver_id = ?", targetUserId);
-            jdbcTemplate.update("UPDATE gps_events SET driver_id = NULL WHERE driver_id = ?", targetUserId);
-            jdbcTemplate.update("DELETE FROM driver_shifts WHERE driver_id = ?", targetUserId);
-            jdbcTemplate.update("DELETE FROM incident_reports WHERE driver_id = ?", targetUserId);
-            jdbcTemplate.update("UPDATE incident_reports SET shipment_id = NULL WHERE shipment_id IN (SELECT id FROM shipments WHERE client_id = ?)", targetUserId);
-            jdbcTemplate.update("DELETE FROM shipments WHERE client_id = ?", targetUserId);
-            jdbcTemplate.update("DELETE FROM driver_profiles WHERE user_id = ?", targetUserId);
-            jdbcTemplate.update("DELETE FROM optimization_jobs WHERE requested_by = ?", targetUserId);
-            jdbcTemplate.update("DELETE FROM invitation_tokens WHERE user_id = ?", targetUserId);
-            jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", targetUserId);
+            UserCascadeCleanup.cleanupUserDependencies(jdbcTemplate, targetUserId);
         }
 
         userRepository.delete(target);
+        userRepository.flush();
 
         if (ownedCompanyId != null && jdbcTemplate != null) {
-            Integer remainingUsers = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM users WHERE company_id = ? AND id <> ?", Integer.class, ownedCompanyId, targetUserId);
-            Integer remainingShipments = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM shipments WHERE transport_company_id = ?", Integer.class, ownedCompanyId);
-            if ((remainingUsers == null || remainingUsers == 0)
-                    && (remainingShipments == null || remainingShipments == 0)) {
-                jdbcTemplate.update("UPDATE shipments SET vehicle_id = NULL WHERE vehicle_id IN (SELECT id FROM vehicles WHERE company_id = ?)", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM gps_events WHERE vehicle_id IN (SELECT id FROM vehicles WHERE company_id = ?)", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM gps_devices WHERE company_id = ?", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM incident_reports WHERE company_id = ?", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM driver_shifts WHERE company_id = ?", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM driver_profiles WHERE company_id = ?", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM vehicles WHERE company_id = ?", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM depots WHERE company_id = ?", ownedCompanyId);
-                jdbcTemplate.update("DELETE FROM companies WHERE id = ?", ownedCompanyId);
-            }
+            UserCascadeCleanup.cleanupOrphanedCompany(jdbcTemplate, ownedCompanyId, targetUserId, false);
         }
     }
 

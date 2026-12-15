@@ -21,24 +21,37 @@ import java.util.concurrent.ConcurrentHashMap;
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class TelemetryRateLimitFilter extends OncePerRequestFilter {
 
-    private static final int CAPACITY = 30;
+    private static final int PUT_LOCATION_CAPACITY = 30;
+    private static final int TRACCAR_PING_CAPACITY = 60;
+    private static final int MAX_BUCKETS = 2048;
     private static final Map<String, Bucket> BUCKETS = new ConcurrentHashMap<>();
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"PUT".equalsIgnoreCase(request.getMethod())
-                || !request.getRequestURI().matches("/api/tracking/vehicles/[^/]+/location");
+        String path = request.getRequestURI();
+        boolean isVehicleLocationPut = "PUT".equalsIgnoreCase(request.getMethod())
+                && path.matches("/api/tracking/vehicles/[^/]+/location");
+        boolean isTraccarPing = ("GET".equalsIgnoreCase(request.getMethod())
+                || "POST".equalsIgnoreCase(request.getMethod()))
+                && ("/api/gps/ping".equals(path) || "/api/gps/ping/".equals(path));
+        return !(isVehicleLocationPut || isTraccarPing);
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        if (BUCKETS.size() >= MAX_BUCKETS) {
+            BUCKETS.clear();
+        }
+        int capacity = request.getRequestURI().startsWith("/api/gps/ping")
+                ? TRACCAR_PING_CAPACITY
+                : PUT_LOCATION_CAPACITY;
         Bucket bucket = BUCKETS.computeIfAbsent(clientKey(request),
                 ignored -> Bucket.builder()
                         .addLimit(Bandwidth.builder()
-                                .capacity(CAPACITY)
-                                .refillGreedy(CAPACITY, Duration.ofMinutes(1))
+                                .capacity(capacity)
+                                .refillGreedy(capacity, Duration.ofMinutes(1))
                                 .build())
                         .build());
         var probe = bucket.tryConsumeAndReturnRemaining(1);

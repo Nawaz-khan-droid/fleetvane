@@ -9,6 +9,7 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Table;
 import com.fleetvane.shipment.entity.Shipment;
 import com.fleetvane.shared.entity.Company;
+import java.time.Instant;
 import java.util.List;
 import java.util.ArrayList;
 
@@ -43,6 +44,15 @@ public class User extends BaseEntity {
 
     @Column(name = "is_demo", nullable = false)
     private boolean isDemo = false;
+
+    @Column(name = "terms_accepted", nullable = false)
+    private boolean termsAccepted = false;
+
+    @Column(name = "terms_accepted_at")
+    private Instant termsAcceptedAt;
+
+    @Column(name = "terms_version", length = 32)
+    private String termsVersion;
 
     @OneToMany(mappedBy = "client", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Shipment> shipments = new ArrayList<>();
@@ -82,4 +92,13 @@ public class User extends BaseEntity {
 
     public boolean isDemo() { return isDemo; }
     public void setDemo(boolean demo) { isDemo = demo; }
+
+    public boolean isTermsAccepted() { return termsAccepted; }
+    public void setTermsAccepted(boolean termsAccepted) { this.termsAccepted = termsAccepted; }
+
+    public Instant getTermsAcceptedAt() { return termsAcceptedAt; }
+    public void setTermsAcceptedAt(Instant termsAcceptedAt) { this.termsAcceptedAt = termsAcceptedAt; }
+
+    public String getTermsVersion() { return termsVersion; }
+    public void setTermsVersion(String termsVersion) { this.termsVersion = termsVersion; }
 }

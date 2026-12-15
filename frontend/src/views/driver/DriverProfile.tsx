@@ -13,6 +13,7 @@ import { useAuth } from '@/context/AuthContext';
 import { fetchWithAuth } from '@/lib/fetchWithAuth';
 import { normalizePageResponse } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import DangerZoneCard from '@/components/shared/DangerZoneCard';
 
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 20 },
@@ -193,6 +194,10 @@ export default function DriverProfile() {
           </div>
         </motion.div>
       </div>
+
+      <motion.div custom={3} variants={fadeUp} initial="hidden" animate="visible" className="mt-8">
+        <DangerZoneCard />
+      </motion.div>
     </div>
   );
 }

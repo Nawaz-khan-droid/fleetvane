@@ -28,8 +28,8 @@ public class SoleAdminBootstrap implements CommandLineRunner {
     public SoleAdminBootstrap(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            @Value("${fleetvane.admin.email:${ADMIN_EMAIL:${fleetvane.demo.admin-email:admin@fleetvane.com}}}") String adminEmail,
-            @Value("${fleetvane.admin.password:${ADMIN_PASSWORD:${fleetvane.demo.admin-password:Admin123!}}}") String adminPassword) {
+            @Value("${fleetvane.admin.email:${ADMIN_EMAIL:}}") String adminEmail,
+            @Value("${fleetvane.admin.password:${ADMIN_PASSWORD:}}") String adminPassword) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminEmail = adminEmail;

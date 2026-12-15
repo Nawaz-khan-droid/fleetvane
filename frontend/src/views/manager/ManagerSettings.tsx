@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTheme } from 'next-themes';
+import DangerZoneCard from '@/components/shared/DangerZoneCard';
 
 export default function ManagerSettings() {
   const { state: authState } = useAuth();
@@ -120,68 +121,71 @@ export default function ManagerSettings() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
-              className="rounded-2xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden"
+              className="space-y-6"
             >
-              <div className="p-6 border-b border-slate-200 dark:border-slate-800">
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Account Information</h3>
-                <p className="text-sm text-slate-500">Your personal profile details.</p>
-              </div>
-              <div className="p-6 space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  <div className="space-y-1.5">
-                    <Label className="text-slate-500">Full Name</Label>
-                    <div className="relative">
-                      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                        <User className="w-4 h-4" />
+              <div className="rounded-2xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div className="p-6 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Account Information</h3>
+                  <p className="text-sm text-slate-500">Your personal profile details.</p>
+                </div>
+                <div className="p-6 space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div className="space-y-1.5">
+                      <Label className="text-slate-500">Full Name</Label>
+                      <div className="relative">
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                          <User className="w-4 h-4" />
+                        </div>
+                        <Input
+                          value={authState.user?.name || '—'}
+                          readOnly
+                          className="pl-9 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 cursor-default"
+                        />
                       </div>
-                      <Input
-                        value={authState.user?.name || '—'}
-                        readOnly
-                        className="pl-9 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 cursor-default"
-                      />
                     </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-slate-500">Email Address</Label>
-                    <div className="relative">
-                      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    <div className="space-y-1.5">
+                      <Label className="text-slate-500">Email Address</Label>
+                      <div className="relative">
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        </div>
+                        <Input
+                          value={authState.user?.email || '—'}
+                          readOnly
+                          className="pl-9 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 cursor-default"
+                        />
                       </div>
-                      <Input
-                        value={authState.user?.email || '—'}
-                        readOnly
-                        className="pl-9 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 cursor-default"
-                      />
                     </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-slate-500">Role</Label>
-                    <div className="relative">
-                      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500">
-                        <ShieldCheck className="w-4 h-4" />
+                    <div className="space-y-1.5">
+                      <Label className="text-slate-500">Role</Label>
+                      <div className="relative">
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-500">
+                          <ShieldCheck className="w-4 h-4" />
+                        </div>
+                        <Input
+                          value="Manager"
+                          readOnly
+                          className="pl-9 bg-emerald-50 dark:bg-emerald-900/10 rounded-xl text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 cursor-default font-medium"
+                        />
                       </div>
-                      <Input
-                        value="Manager"
-                        readOnly
-                        className="pl-9 bg-emerald-50 dark:bg-emerald-900/10 rounded-xl text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 cursor-default font-medium"
-                      />
                     </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-slate-500">Member Since</Label>
-                    <div className="relative">
-                      <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                        <Calendar className="w-4 h-4" />
+                    <div className="space-y-1.5">
+                      <Label className="text-slate-500">Member Since</Label>
+                      <div className="relative">
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                          <Calendar className="w-4 h-4" />
+                        </div>
+                        <Input
+                          value={memberSince}
+                          readOnly
+                          className="pl-9 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 cursor-default"
+                        />
                       </div>
-                      <Input
-                        value={memberSince}
-                        readOnly
-                        className="pl-9 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 cursor-default"
-                      />
                     </div>
                   </div>
                 </div>
               </div>
+              <DangerZoneCard />
             </motion.div>
           )}
 

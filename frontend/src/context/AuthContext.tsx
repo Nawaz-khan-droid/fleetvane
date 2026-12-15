@@ -101,8 +101,9 @@ function normalizeUser(rawUser: any, token?: string | null): UserPayload {
 interface AuthContextValue {
   state: AuthState;
   login: (email: string, password: string) => Promise<UserPayload>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string, acceptedTerms?: boolean) => Promise<void>;
   logout: () => void;
+  deleteAccount: () => Promise<void>;
   hasRole: (roles: UserRole | UserRole[]) => boolean;
   updateSessionToken?: (token: string, user: UserPayload) => void;
 }
@@ -245,7 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signup = useCallback(async (name: string, email: string, password: string) => {
+  const signup = useCallback(async (name: string, email: string, password: string, acceptedTerms = false) => {
     dispatch({ type: 'SET_LOADING', payload: true });
     try {
       const res = await fetch('/api/auth/signup', {
@@ -255,6 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           name,
           email,
           password,
+          acceptedTerms,
         }),
       });
       const data = await res.json();
@@ -271,12 +273,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } catch (e) {
       console.error(e);
     }
     dispatch({ type: 'LOGOUT' });
   }, []);
+
+  const deleteAccount = useCallback(async () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('fleetvane_token') : state.token;
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const res = await fetch('/api/auth/account', {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.detail || body.message || body.error || 'Failed to delete account');
+    }
+    dispatch({ type: 'LOGOUT' });
+  }, [state.token]);
 
   const hasRole = useCallback(
     (roles: UserRole | UserRole[]) => {
@@ -292,7 +312,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ state, login, signup, logout, hasRole, updateSessionToken }}>
+    <AuthContext.Provider value={{ state, login, signup, logout, deleteAccount, hasRole, updateSessionToken }}>
       {children}
     </AuthContext.Provider>
   );
