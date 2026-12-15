@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Copy,
   Check,
+  ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
@@ -43,6 +44,9 @@ interface DriverOption {
   name: string;
   email: string;
 }
+
+const TRACCAR_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=org.traccar.client&pcampaignid=web_share';
 
 function formatLastSeen(iso?: string | null): string {
   if (!iso) return 'Never reported';
@@ -333,9 +337,22 @@ export default function ManagerDevices() {
           <code className="text-xs font-mono text-blue-600 dark:text-blue-400 mt-1 break-all">
             {traccarEndpoint}
           </code>
-          <p className="text-[11px] text-slate-400 mt-1">
-            Enter this exact LAN URL in the phone app on the same Wi-Fi.
-          </p>
+          <div className="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
+            <p className="text-[11px] text-slate-400">
+              {traccarEndpoint.startsWith('https://')
+                ? 'Paste this URL & Device Identifier in Traccar Client.'
+                : 'Enter this LAN URL in the app on the same Wi-Fi.'}
+            </p>
+            <a
+              href={TRACCAR_PLAY_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+            >
+              Download App
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
         </div>
       </div>
 
@@ -501,7 +518,17 @@ export default function ManagerDevices() {
                 required
               />
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                IMEI, serial number, or other ID. It must match the identifier the device reports to the server.
+                Paste the exact <span className="font-medium">Device identifier</span> from your{' '}
+                <a
+                  href={TRACCAR_PLAY_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-0.5"
+                >
+                  Traccar Client
+                  <ExternalLink className="w-3 h-3" />
+                </a>{' '}
+                mobile app, alongside the Server URL shown on the Devices page.
               </p>
             </div>
 

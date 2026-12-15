@@ -60,12 +60,17 @@ const techStackPillars = [
   'Cloud PostgreSQL',
 ];
 
+const TRACCAR_PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=org.traccar.client&pcampaignid=web_share';
+
 const platformCapabilities = [
   {
     icon: Radio,
     tag: 'Traccar Telemetry',
     title: 'Periodic GPS Telemetry',
     desc: 'Connect mobile devices via Traccar Client to ingest and visualize vehicle coordinates, speed, and movement history in a unified dashboard.',
+    linkHref: TRACCAR_PLAY_STORE_URL,
+    linkLabel: 'Get Traccar Client ↗',
   },
   {
     icon: Route,
@@ -404,10 +409,20 @@ export default function LandingPage() {
                           {cap.desc}
                         </p>
                       </div>
-                      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800">
+                      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                           {cap.tag}
                         </span>
+                        {cap.linkHref && (
+                          <a
+                            href={cap.linkHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:underline transition-colors"
+                          >
+                            {cap.linkLabel}
+                          </a>
+                        )}
                       </div>
                     </div>
                   </motion.div>
@@ -419,18 +434,18 @@ export default function LandingPage() {
 
         {/* CTA Section */}
         <section id="contact" className="py-24 md:py-32 bg-[#0F172A] text-white">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
             <h2 className="text-4xl md:text-5xl font-serif font-extrabold tracking-tight">
               {t.landing.ctaTitle}
             </h2>
-            <p className="text-lg md:text-xl text-slate-300 max-w-2xl mx-auto font-sans leading-relaxed">
-              {t.landing.ctaSubtitle}
-            </p>
-            <div className="flex justify-center pt-8">
+            <div className="flex justify-center pt-4">
               <Button size="lg" onClick={() => navigate('/signup')} className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-10 py-6 text-lg rounded-xl shadow-sm transition-transform active:scale-95">
                 {t.landing.ctaCta}
               </Button>
             </div>
+            <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto font-sans">
+              {t.landing.ctaSubtitle}
+            </p>
           </div>
         </section>
       </main>
