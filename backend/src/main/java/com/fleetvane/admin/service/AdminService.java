@@ -412,6 +412,8 @@ public class AdminService {
             throw new BusinessException("Sole Admin account cannot be deleted.", HttpStatus.FORBIDDEN);
         }
 
+        Long ownedCompanyId = "MANAGER".equalsIgnoreCase(target.getRole()) ? target.getCompanyId() : null;
+
         if (refreshTokenRepository != null) {
             refreshTokenRepository.revokeAllByUser(targetUserId, Instant.now());
         }
@@ -431,6 +433,25 @@ public class AdminService {
         }
 
         userRepository.delete(target);
+
+        if (ownedCompanyId != null && jdbcTemplate != null) {
+            Integer remainingUsers = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM users WHERE company_id = ? AND id <> ?", Integer.class, ownedCompanyId, targetUserId);
+            Integer remainingShipments = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM shipments WHERE transport_company_id = ?", Integer.class, ownedCompanyId);
+            if ((remainingUsers == null || remainingUsers == 0)
+                    && (remainingShipments == null || remainingShipments == 0)) {
+                jdbcTemplate.update("UPDATE shipments SET vehicle_id = NULL WHERE vehicle_id IN (SELECT id FROM vehicles WHERE company_id = ?)", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM gps_events WHERE vehicle_id IN (SELECT id FROM vehicles WHERE company_id = ?)", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM gps_devices WHERE company_id = ?", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM incident_reports WHERE company_id = ?", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM driver_shifts WHERE company_id = ?", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM driver_profiles WHERE company_id = ?", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM vehicles WHERE company_id = ?", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM depots WHERE company_id = ?", ownedCompanyId);
+                jdbcTemplate.update("DELETE FROM companies WHERE id = ?", ownedCompanyId);
+            }
+        }
     }
 
     private AdminCompanyQuotaDto toCompanyQuotaDto(Company comp, long vehicleCount, long driverCount, long deviceCount) {
