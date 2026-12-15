@@ -24,9 +24,12 @@ spring:
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
     hikari:
-      maximum-pool-size: 5
-      minimum-idle: 2
+      maximum-pool-size: 4
+      minimum-idle: 0
       connection-timeout: 20000
+      idle-timeout: 120000
+      max-lifetime: 600000
+      keepalive-time: 60000
 
   # ── Flyway Migrations ──
   flyway:
@@ -78,6 +81,7 @@ management:
 # ── Server ──
 server:
   port: ${PORT:8080}
+  forward-headers-strategy: framework
   error:
     include-message: never
     include-binding-errors: never

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const SPRING_BOOT_URL = process.env.SPRING_BOOT_URL || 'http://localhost:8080';
+const SPRING_BOOT_URL = (
+  process.env.SPRING_BOOT_URL ||
+  process.env.NEXT_PUBLIC_SPRING_BOOT_URL ||
+  'http://localhost:8080'
+).replace(/\/+$/, '');
 
 /**
  * Converts a forwarded Spring Boot response into a NextResponse,
