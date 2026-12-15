@@ -174,17 +174,25 @@ export default function LegalPrivacyPage() {
                     <Section id="introduction" title="1. Independent Project Identity">
                       <p>
                         This application is an independent group software project developed for educational, portfolio, and testing
-                        purposes, maintained by the <strong>Developer</strong> (GitHub:{' '}
-                        <a href="https://github.com/Nawaz-khan-droid" target="_blank" rel="noreferrer" className="text-emerald-700 dark:text-emerald-400 hover:underline">
-                          https://github.com/Nawaz-khan-droid
-                        </a>
-                        ). It is not operated by a registered company or commercial enterprise.
+                        purposes by its developers. It is not operated by a registered company or commercial enterprise.
                       </p>
-                      <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4 mt-2 space-y-1">
+                      <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4 mt-2 space-y-1.5">
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan (DPDP Contact)</p>
+                          <p className="font-medium text-slate-800 dark:text-slate-200">Project Developers (DPDP Contact)</p>
                         </div>
+                        <p className="text-sm text-slate-600 dark:text-slate-400 ml-6">
+                          Nawaz Khan &middot;{' '}
+                          <a href="https://github.com/Nawaz-khan-droid" target="_blank" rel="noreferrer" className="text-emerald-700 dark:text-emerald-400 hover:underline">
+                            github.com/Nawaz-khan-droid
+                          </a>
+                        </p>
+                        <p className="text-sm text-slate-600 dark:text-slate-400 ml-6">
+                          Prem Palkar &middot;{' '}
+                          <a href="https://github.com/premmmmmmmmmm" target="_blank" rel="noreferrer" className="text-emerald-700 dark:text-emerald-400 hover:underline">
+                            github.com/premmmmmmmmmm
+                          </a>
+                        </p>
                         <p className="text-sm text-slate-600 dark:text-slate-400 ml-6">Jurisdiction: Maharashtra, India</p>
                         <p className="text-sm text-emerald-700 dark:text-emerald-400 ml-6 font-medium">nawazkhanwork@gmail.com</p>
                       </div>
@@ -285,8 +293,9 @@ export default function LegalPrivacyPage() {
 
                     <Section id="contact-information" title="8. Contact">
                       <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-5 space-y-2">
-                        <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan (Developer Contact)</p>
-                        <p className="text-xs text-slate-500">GitHub: https://github.com/Nawaz-khan-droid</p>
+                        <p className="font-medium text-slate-800 dark:text-slate-200">Project Developers</p>
+                        <p className="text-xs text-slate-500">Nawaz Khan: https://github.com/Nawaz-khan-droid</p>
+                        <p className="text-xs text-slate-500">Prem Palkar: https://github.com/premmmmmmmmmm</p>
                         <div className="flex items-center gap-2 text-sm">
                           <Mail className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline">

@@ -158,11 +158,15 @@ export default function LegalTermsPage() {
                       <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 p-5 space-y-3 text-sm text-slate-700 dark:text-slate-300">
                         <p>
                           <strong>1. Independent Group Project:</strong> This application is an independent group software project developed
-                          for educational, portfolio, and testing purposes, maintained by the <strong>Developer</strong> (GitHub:{' '}
+                          for educational, portfolio, and testing purposes by <strong>Nawaz Khan</strong> (GitHub:{' '}
                           <a href="https://github.com/Nawaz-khan-droid" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
                             https://github.com/Nawaz-khan-droid
                           </a>
-                          , Contact: <strong>nawazkhanwork@gmail.com</strong>). It is not operated by a registered company or commercial enterprise.
+                          ) &amp; <strong>Prem Palkar</strong> (GitHub:{' '}
+                          <a href="https://github.com/premmmmmmmmmm" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
+                            https://github.com/premmmmmmmmmm
+                          </a>
+                          ) (Contact: <strong>nawazkhanwork@gmail.com</strong>). It is not operated by a registered company or commercial enterprise.
                         </p>
                         <p>
                           <strong>2. Provided &quot;AS IS&quot; Without Warranties:</strong> This platform is provided strictly on an &quot;AS IS&quot; and
@@ -260,8 +264,9 @@ export default function LegalTermsPage() {
 
                     <Section id="contact" title="5. Contact">
                       <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-5 space-y-2">
-                        <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan (Developer Contact)</p>
-                        <p className="text-xs text-slate-500">GitHub: https://github.com/Nawaz-khan-droid</p>
+                        <p className="font-medium text-slate-800 dark:text-slate-200">Project Developers</p>
+                        <p className="text-xs text-slate-500">Nawaz Khan: https://github.com/Nawaz-khan-droid</p>
+                        <p className="text-xs text-slate-500">Prem Palkar: https://github.com/premmmmmmmmmm</p>
                         <div className="flex items-center gap-2 text-sm">
                           <Mail className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline">

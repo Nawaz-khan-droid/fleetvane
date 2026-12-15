@@ -7,12 +7,13 @@
 
 ## 1. Independent Developer & Group Project Identity
 
-**FleetVane** ("the Platform", "the Project") is an independent group software project developed for educational, portfolio, and testing purposes, maintained by the Developer (Contact: **nawazkhanwork@gmail.com**, GitHub: [https://github.com/Nawaz-khan-droid](https://github.com/Nawaz-khan-droid)). It is not operated by a registered corporation, registered company, or commercial enterprise.
+**FleetVane** ("the Platform", "the Project") is an independent group software project developed for educational, portfolio, and testing purposes by its developers (Contact: **nawazkhanwork@gmail.com**). It is not operated by a registered corporation, registered company, or commercial enterprise.
 
 Under India's **Digital Personal Data Protection Act, 2023 (DPDP Act)**, this project provides a transparent contact point for any data access, consent withdrawal, or erasure request:
 
-- **Developer / Contact:** Nawaz Khan  
-- **GitHub:** https://github.com/Nawaz-khan-droid  
+- **Developers / Contributors:**
+  - Nawaz Khan — GitHub: https://github.com/Nawaz-khan-droid
+  - Prem Palkar — GitHub: https://github.com/premmmmmmmmmm
 - **Jurisdiction:** Maharashtra, India  
 - **Dedicated Project Email:** nawazkhanwork@gmail.com
 
@@ -97,6 +98,5 @@ Users remain in full control of their data:
 
 ## 8. Contact
 
-- **Developer / Contact:** Nawaz Khan  
-- **GitHub:** https://github.com/Nawaz-khan-droid  
+- **Developers:** Nawaz Khan (https://github.com/Nawaz-khan-droid) & Prem Palkar (https://github.com/premmmmmmmmmm)  
 - **Email:** nawazkhanwork@gmail.com

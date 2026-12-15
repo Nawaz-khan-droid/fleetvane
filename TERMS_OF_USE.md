@@ -7,7 +7,7 @@
 
 ## IMPORTANT DISCLAIMER — READ BEFORE USING THIS PLATFORM
 
-1. **Independent Group Project:** This application is an independent group software project developed for educational, portfolio, and testing purposes, maintained by the **Developer** (GitHub: [https://github.com/Nawaz-khan-droid](https://github.com/Nawaz-khan-droid), Contact: **nawazkhanwork@gmail.com**). It is not operated by a registered company, corporation, or commercial enterprise.
+1. **Independent Group Project:** This application is an independent group software project developed for educational, portfolio, and testing purposes by its developers (**Nawaz Khan**: [https://github.com/Nawaz-khan-droid](https://github.com/Nawaz-khan-droid) & **Prem Palkar**: [https://github.com/premmmmmmmmmm](https://github.com/premmmmmmmmmm), Contact: **nawazkhanwork@gmail.com**). It is not operated by a registered company, corporation, or commercial enterprise.
 2. **Provided "AS IS" Without Warranties:** This platform is provided strictly on an **"AS IS"** and **"AS AVAILABLE"** basis for software testing, educational, and demonstration purposes. The developer makes no guarantees regarding server uptime, Render free-tier cold-start delays (`25–45s+` after `15` minutes idle), data permanence, or uninterrupted availability.
 3. **Non-Realtime / Simulated Telemetry & Routing:** GPS telemetry (received via **Traccar Client** HTTP/HTTPS `/api/gps/ping`), demo vehicle simulations (`is_demo = true`), map visuals, and OSRM / Google Routes calculations are not real-time and are intended strictly for periodic testing and route simulation. Location updates may be delayed, batched, or cached (`10`-minute route cache), and map/routing data may be inaccurate. **Never rely on this platform for live vehicle monitoring, emergency response, safety-critical dispatch, or turn-by-turn navigation.**
 4. **Lawful Use & Anti-Tracking Rule:** You agree to connect **Traccar Client** only to test devices or vehicles you own or have explicit legal permission to use. Tracking any person or vehicle without their consent is strictly prohibited and is your sole legal responsibility.
@@ -38,6 +38,7 @@ TO THE MAXIMUM EXTENT PERMITTED UNDER INDIAN LAW, DEVELOPER AND CONTRIBUTORS HOL
 
 These Terms are governed by the laws of **India** (including the Information Technology Act, 2000 and the Digital Personal Data Protection Act, 2023), subject to the exclusive jurisdiction of courts in **Maharashtra, India**.
 
-- **Developer / Contact:** Nawaz Khan  
-- **GitHub:** https://github.com/Nawaz-khan-droid  
+- **Developers / Contributors:**
+  - Nawaz Khan — https://github.com/Nawaz-khan-droid
+  - Prem Palkar — https://github.com/premmmmmmmmmm
 - **Email:** nawazkhanwork@gmail.com

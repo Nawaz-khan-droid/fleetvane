@@ -17,6 +17,7 @@ import {
   ArrowRight,
   Menu,
   X,
+  Radio,
 } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
@@ -57,6 +58,27 @@ const techStackPillars = [
   'Traccar Telemetry',
   'Interactive Maps',
   'Cloud PostgreSQL',
+];
+
+const platformCapabilities = [
+  {
+    icon: Radio,
+    tag: 'Traccar Telemetry',
+    title: 'Periodic GPS Telemetry',
+    desc: 'Connect mobile devices via Traccar Client to ingest and visualize vehicle coordinates, speed, and movement history in a unified dashboard.',
+  },
+  {
+    icon: Route,
+    tag: 'OSRM Engine',
+    title: 'Smart OSRM Route Calculation',
+    desc: 'Generate multi-waypoint routes, distance estimates, and path visualizations powered by Open Source Routing Machine (OSRM).',
+  },
+  {
+    icon: Shield,
+    tag: 'Privacy & RBAC',
+    title: 'Secure Fleet & Driver Workspace',
+    desc: 'Manage vehicles, organize test routes, and control account data with built-in authentication and self-service privacy controls.',
+  },
 ];
 
 const footerColumns = [
@@ -341,6 +363,57 @@ export default function LandingPage() {
                 <TiltCard key={v.name} {...v} onContactClick={() => scrollTo('contact')} />
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* Platform Capabilities Section */}
+        <section className="py-24 md:py-32 bg-white dark:bg-[#0F172A] border-y border-slate-200 dark:border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
+              variants={stagger}
+              className="mb-16 space-y-6 max-w-2xl"
+            >
+              <motion.h2 variants={fadeUp} className="text-3xl md:text-5xl font-serif font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+                Built for Modern Fleet Testing &amp; Route Intelligence
+              </motion.h2>
+            </motion.div>
+
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.1 }}
+              variants={stagger}
+              className="grid grid-cols-1 md:grid-cols-3 gap-8"
+            >
+              {platformCapabilities.map((cap) => {
+                const Icon = cap.icon;
+                return (
+                  <motion.div key={cap.title} variants={fadeUp}>
+                    <div className="h-full bg-[#F8FAFC] dark:bg-[#020617] rounded-xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm flex flex-col justify-between">
+                      <div>
+                        <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 flex items-center justify-center mb-6 shadow-xs border border-blue-200 dark:border-blue-800">
+                          <Icon className="w-6 h-6" />
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-900 dark:text-white font-serif mb-3">
+                          {cap.title}
+                        </h3>
+                        <p className="text-slate-600 dark:text-slate-300 text-base leading-relaxed mb-6 font-sans">
+                          {cap.desc}
+                        </p>
+                      </div>
+                      <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                          {cap.tag}
+                        </span>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
           </div>
         </section>
 
