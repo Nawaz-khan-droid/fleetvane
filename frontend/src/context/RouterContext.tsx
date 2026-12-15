@@ -148,3 +148,23 @@ export function useRouter() {
   if (!ctx) throw new Error('useRouter must be used within RouterProvider');
   return ctx;
 }
+
+export function useSafeRouter(): RouterContextValue {
+  const ctx = useContext(RouterContext);
+  if (ctx) return ctx;
+  return {
+    route: typeof window !== 'undefined' ? window.location.pathname : '/',
+    params: {},
+    previousRoute: '/',
+    navigate: (path: string) => {
+      if (typeof window !== 'undefined') {
+        window.location.href = path.startsWith('/') ? path : `/${path}`;
+      }
+    },
+    goBack: () => {
+      if (typeof window !== 'undefined') {
+        window.history.back();
+      }
+    },
+  };
+}

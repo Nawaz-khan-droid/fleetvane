@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import t from '@/locales/en.json';
 import { Button } from '@/components/ui/button';
 import ThemeToggle from '@/components/shared/ThemeToggle';
+import FaqSection from '@/components/shared/FaqSection';
 import {
   Truck,
   MapPin,
@@ -200,9 +201,16 @@ export default function LandingPage() {
               <button type="button" onClick={() => scrollTo('features')} className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                 {t.nav.features}
               </button>
-              <button type="button" onClick={() => scrollTo('about')} className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+              <a
+                href="/about"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/about');
+                }}
+                className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              >
                 {t.nav.about}
-              </button>
+              </a>
               <button type="button" onClick={() => scrollTo('contact')} className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                 {t.nav.contact}
               </button>
@@ -235,7 +243,17 @@ export default function LandingPage() {
             className="lg:hidden bg-white dark:bg-[#0F172A] border-b border-slate-200 dark:border-slate-800 px-4 pt-3 pb-6 space-y-3 shadow-lg"
           >
             <button type="button" onClick={() => scrollTo('features')} className="block w-full text-left py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600">{t.nav.features}</button>
-            <button type="button" onClick={() => scrollTo('about')} className="block w-full text-left py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600">{t.nav.about}</button>
+            <a
+              href="/about"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/about');
+                setMobileOpen(false);
+              }}
+              className="block w-full text-left py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600"
+            >
+              {t.nav.about}
+            </a>
             <button type="button" onClick={() => scrollTo('contact')} className="block w-full text-left py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600">{t.nav.contact}</button>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
               <Button variant="outline" className="w-full border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl" onClick={() => { navigate('/login'); setMobileOpen(false); }}>
@@ -345,8 +363,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Vehicles / About Section */}
-        <section id="about" className="py-24 md:py-32 bg-[#F8FAFC] dark:bg-[#020617]">
+        {/* Vehicles Section */}
+        <section id="fleet" className="py-24 md:py-32 bg-[#F8FAFC] dark:bg-[#020617]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <motion.div
               initial="hidden"
@@ -432,6 +450,9 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* Voice-Search & AEO/GEO FAQ Section */}
+        <FaqSection id="faq" />
+
         {/* CTA Section */}
         <section id="contact" className="py-24 md:py-32 bg-[#0F172A] text-white">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
@@ -491,6 +512,16 @@ export default function LandingPage() {
           <div className="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500 dark:text-slate-500">
             <div>FleetVane &middot; Independent Group Software Project (Educational &amp; Testing Only)</div>
             <div className="flex items-center gap-8">
+              <a
+                href="/about"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/about');
+                }}
+                className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors"
+              >
+                About
+              </a>
               <button type="button" onClick={() => navigate('/privacy')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Privacy Policy</button>
               <button type="button" onClick={() => navigate('/terms')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms &amp; Disclaimer</button>
             </div>

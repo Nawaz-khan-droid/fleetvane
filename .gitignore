@@ -45,7 +45,8 @@ next-env.d.ts
 check.js
 cleanup.js
 manage_users.js
-data/
+/data/
+/backend/data/
 
 # Logs & debug
 *.log

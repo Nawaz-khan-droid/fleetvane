@@ -20,6 +20,7 @@ import {
   UserPlus,
   Shield,
   FileText,
+  Info,
 } from 'lucide-react';
 
 interface CommandItem {
@@ -43,6 +44,7 @@ export default function CommandPalette() {
     // Navigation commands (always available)
     commands.push(
       { id: 'home', label: 'Go to Home', description: 'Return to landing page', icon: Home, action: () => navigate('/'), category: 'Navigation' },
+      { id: 'about', label: 'About FleetVane', description: 'Overview, architecture, roadmap & FAQs', icon: Info, action: () => navigate('/about'), category: 'Navigation' },
       { id: 'login', label: 'Sign In', description: 'Log in to your account', icon: LogIn, action: () => navigate('/login'), category: 'Navigation' },
       { id: 'signup', label: 'Sign Up', description: 'Create a new account', icon: UserPlus, action: () => navigate('/signup'), category: 'Navigation' },
       { id: 'privacy', label: 'Privacy Policy', description: 'Data protection & privacy practices', icon: Shield, action: () => navigate('/privacy'), category: 'Legal' },

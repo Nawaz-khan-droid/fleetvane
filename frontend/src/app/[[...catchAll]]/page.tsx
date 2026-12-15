@@ -24,7 +24,8 @@ import DriverRoute from '@/views/driver/DriverRoute';
 import DriverReport from '@/views/driver/DriverReport';
 import DriverProfile from '@/views/driver/DriverProfile';
 
-// Legal pages
+// Legal & informational pages
+import AboutPage from '@/views/AboutPage';
 import LegalPrivacyPage from '@/views/LegalPrivacyPage';
 import LegalTermsPage from '@/views/LegalTermsPage';
 
@@ -85,6 +86,7 @@ function AppRouter() {
     if (route === '/login') return <LoginPage />;
     if (route === '/signup') return <SignupPage />;
     if (route === '/onboarding') return <ProtectedRoute allowedRoles={['CLIENT']}><OnboardingPage /></ProtectedRoute>;
+    if (route === '/about') return <AboutPage />;
     if (route === '/privacy') return <LegalPrivacyPage />;
     if (route === '/terms') return <LegalTermsPage />;
 
