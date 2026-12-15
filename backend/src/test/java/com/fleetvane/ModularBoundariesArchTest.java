@@ -69,9 +69,4 @@ class ModularBoundariesArchTest {
                     .should().dependOnClassesThat().areAnnotatedWith(
                             "org.springframework.web.bind.annotation.RestController")
                     .because("business logic must never call back into the web layer");
-
-    // @ArchTest
-    // static final ArchRule modulesFormNoCycles =
-    //         SlicesRuleDefinition.slices().matching("com.fleetvane.(*)..")
-    //                 .should().beFreeOfCycles();
 }

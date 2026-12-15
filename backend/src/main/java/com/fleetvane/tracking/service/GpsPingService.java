@@ -172,12 +172,16 @@ public class GpsPingService {
         if (profileOpt.isPresent() && profileOpt.get().getVehicleId() != null) {
             return profileOpt.get().getVehicleId();
         }
-        return shipmentRepository.findAll().stream()
-                .filter(s -> driverId.equals(s.getDriverId())
-                        && s.getVehicleId() != null
-                        && List.of("ASSIGNED", "EN_ROUTE_TO_PICKUP", "AT_PICKUP", "DISPATCHED", "IN_TRANSIT")
-                                .contains(s.getStatus()))
+        var activePage = shipmentRepository.findByDriverIdAndStatusIn(
+                driverId,
+                List.of("ASSIGNED", "EN_ROUTE_TO_PICKUP", "AT_PICKUP", "DISPATCHED", "IN_TRANSIT"),
+                org.springframework.data.domain.PageRequest.of(0, 5));
+        if (activePage == null) {
+            return null;
+        }
+        return activePage.getContent().stream()
                 .map(Shipment::getVehicleId)
+                .filter(java.util.Objects::nonNull)
                 .findFirst()
                 .orElse(null);
     }

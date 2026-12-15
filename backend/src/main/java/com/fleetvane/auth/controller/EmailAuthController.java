@@ -164,10 +164,7 @@ public class EmailAuthController {
 
         // Formulate the absolute validation URL link
         String activationUrl = appBaseUrl + "/activate?token=" + secureToken;
-        
-        System.out.println("=========================================================");
-        System.out.println("🚀 DRIVER ACTIVATION LINK: " + activationUrl);
-        System.out.println("=========================================================");
+        log.info("Generated 48-hour driver activation token for driver {}", driver.getId());
 
         // Send email via SendGrid
         if (sendGridApiKey != null && !sendGridApiKey.isEmpty()) {

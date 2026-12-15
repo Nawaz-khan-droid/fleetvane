@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { LayoutDashboard, Navigation, FileText, UserCircle, Truck, Bell, LogOut } from 'lucide-react';
-import LiveGreeting from '@/components/shared/LiveGreeting';
 import ThemeToggle from '@/components/shared/ThemeToggle';
 import NotificationBell from '@/components/shared/NotificationBell';
 import { useAuth } from '@/context/AuthContext';

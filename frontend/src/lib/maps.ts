@@ -53,14 +53,6 @@ export function loadGoogleMaps(): Promise<typeof google.maps> {
   return loaderPromise;
 }
 
-/** Native traffic layer factory — caller owns bind/unbind lifecycle. */
-export function createTrafficLayer(): google.maps.TrafficLayer {
-  if (!window.google?.maps) {
-    throw new Error('Google Maps must be initialized before creating a TrafficLayer.');
-  }
-  return new window.google.maps.TrafficLayer();
-}
-
 // ── MapTiler / Leaflet Theming Support ─────────────────────────
 
 export function isMapTilerKeyConfigured(): boolean {

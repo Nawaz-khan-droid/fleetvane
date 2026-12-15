@@ -329,25 +329,4 @@ public class AuthService {
 
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
-    @Transactional
-    public void cleanupTestUsers() {
-        java.util.List<User> users = userRepository.findAll();
-        for (User user : users) {
-            if (!"admin@fleetvane.com".equals(user.getEmail()) && !"client@fleetvane.com".equals(user.getEmail())) {
-                refreshTokenRepository.revokeAllByUser(user.getId(), Instant.now());
-                
-                // Clear driver references
-                jdbcTemplate.update("UPDATE shipments SET driver_id = NULL WHERE driver_id = ?", user.getId());
-                
-                // Delete user's own records
-                jdbcTemplate.update("DELETE FROM shipments WHERE client_id = ?", user.getId());
-                
-                // Delete optimization jobs instead of service_records
-                jdbcTemplate.update("DELETE FROM optimization_jobs WHERE requested_by = ?", user.getId());
-                
-                userRepository.delete(user);
-            }
-        }
-    }
 }

@@ -134,11 +134,4 @@ public class AuthController {
         
         return ResponseEntity.noContent().build();
     }
-
-    @DeleteMapping("/cleanup-test-users")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<String> cleanupTestUsers() {
-        authService.cleanupTestUsers();
-        return ResponseEntity.ok("Deleted all users except admin and client");
-    }
 }

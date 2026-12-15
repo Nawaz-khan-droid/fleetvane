@@ -1,10 +1,5 @@
 export type UserRole = 'CLIENT' | 'DRIVER' | 'MANAGER' | 'ADMIN';
 
-/**
- * Mirrors the backend OrderStatus enum on DeliveryOrder.java.
- * Shipment.java still uses legacy statuses — kept as a union here
- * so both entity types are covered.
- */
 export type ShipmentStatus =
   | 'REQUESTED'
   | 'ASSIGNED'
@@ -16,15 +11,6 @@ export type ShipmentStatus =
   | 'ARRIVED'
   | 'DELIVERED'
   | 'CANCELLED';
-
-export type OrderStatus =
-  | 'PENDING_PREPARATION'
-  | 'READY_FOR_DISPATCH'
-  | 'SCHEDULED_ASSIGNED'
-  | 'IN_TRANSIT'
-  | 'ARRIVED'
-  | 'DELIVERED'
-  | 'DELAYED_RISK';
 
 export type VehicleType = 'VAN' | 'TRUCK' | 'HEAVY_HAULER';
 
@@ -91,28 +77,6 @@ export interface Shipment {
   category?: string | null;
   podPhotoBase64?: string | null;
   podSignatureBase64?: string | null;
-}
-
-/**
- * Mirrors DeliveryOrder.java — the new plain-decimal optimisation entity.
- * Field names match the Java column definitions exactly.
- */
-export interface DeliveryOrder {
-  id: number;
-  clientUsername: string;
-  vehicleId: string | null;
-  pickupLatitude: number;
-  pickupLongitude: number;
-  deliveryLatitude: number;
-  deliveryLongitude: number;
-  cargoWeightKg: number;
-  cargoVolumeM3: number;
-  readyByTime: string;
-  deliveryDeadline: string;
-  clientPriorityScore: number;
-  status: OrderStatus;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface Vehicle {
