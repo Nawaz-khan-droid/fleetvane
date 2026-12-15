@@ -115,6 +115,8 @@ export default function ManagerLayout({ children, title }: ManagerLayoutProps) {
 
   useTrackingWebSocket({
     token: authState.token,
+    companyId: authState.user?.companyId,
+    isAdmin: authState.user?.role === 'ADMIN',
     subscribeIncidents: true,
     onIncidentUpdate: (evt) => {
       if (

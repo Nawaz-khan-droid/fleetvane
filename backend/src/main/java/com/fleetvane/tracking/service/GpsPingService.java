@@ -155,6 +155,10 @@ public class GpsPingService {
                 false
         );
 
+        if (device.getCompanyId() != null) {
+            ws.convertAndSend("/topic/company." + device.getCompanyId() + ".vehicles", wsEvent);
+            ws.convertAndSend("/topic/company." + device.getCompanyId() + ".devices", wsEvent);
+        }
         ws.convertAndSend("/topic/fleet.vehicles", wsEvent);
         ws.convertAndSend("/topic/fleet.devices", wsEvent);
         if (activeShipmentId != null) {

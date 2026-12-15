@@ -97,6 +97,9 @@ public class IncidentService {
         IncidentReportDto dto = mapToDto(saved, driver);
         if (ws != null) {
             try {
+                if (dto.companyId() != null) {
+                    ws.convertAndSend("/topic/company." + dto.companyId() + ".incidents", dto);
+                }
                 ws.convertAndSend("/topic/fleet.incidents", dto);
             } catch (Exception ignored) {
             }

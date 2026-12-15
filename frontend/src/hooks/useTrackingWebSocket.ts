@@ -48,6 +48,8 @@ export type MilestoneMessage = string;
 
 interface UseTrackingWebSocketOptions {
   token: string | null;
+  companyId?: string | number | null;
+  isAdmin?: boolean;
   onVehicleUpdate?: (event: VehicleLocationEvent) => void;
   onSimulationUpdate?: (event: VehicleLocationEvent) => void;
   onIncidentUpdate?: (event: IncidentAlertEvent) => void;
@@ -65,6 +67,8 @@ const DEFAULT_WS_URL =
 
 export function useTrackingWebSocket({
   token,
+  companyId,
+  isAdmin = false,
   onVehicleUpdate,
   onSimulationUpdate,
   onIncidentUpdate,
@@ -169,9 +173,16 @@ export function useTrackingWebSocket({
       },
       reconnectDelay: 5000,
       onConnect: () => {
-        if (subscribeFleet) {
+        const vehicleTopic = companyId != null
+          ? `/topic/company.${companyId}.vehicles`
+          : (isAdmin ? '/topic/fleet.vehicles' : null);
+        const incidentTopic = companyId != null
+          ? `/topic/company.${companyId}.incidents`
+          : (isAdmin ? '/topic/fleet.incidents' : null);
+
+        if (subscribeFleet && vehicleTopic) {
           vehicleSubRef.current = stompClient.subscribe(
-            '/topic/fleet.vehicles',
+            vehicleTopic,
             handleVehicleFrame,
           );
         }
@@ -181,9 +192,9 @@ export function useTrackingWebSocket({
             handleSimulationFrame,
           );
         }
-        if (subscribeIncidents) {
+        if (subscribeIncidents && incidentTopic) {
           incidentSubRef.current = stompClient.subscribe(
-            '/topic/fleet.incidents',
+            incidentTopic,
             handleIncidentFrame,
           );
         }
@@ -228,5 +239,5 @@ export function useTrackingWebSocket({
       clientRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, shipmentId, wsUrl, subscribeFleet, subscribeSimulation, subscribeIncidents]);
+  }, [token, companyId, isAdmin, shipmentId, wsUrl, subscribeFleet, subscribeSimulation, subscribeIncidents]);
 }

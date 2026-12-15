@@ -100,7 +100,26 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         if ("/topic/fleet.vehicles".equals(destination)
                 || "/topic/fleet.devices".equals(destination)
                 || "/topic/fleet.incidents".equals(destination)) {
-            return hasRole(authentication, "MANAGER") || hasRole(authentication, "ADMIN");
+            return hasRole(authentication, "ADMIN");
+        }
+        if (destination.startsWith("/topic/company.")) {
+            String rest = destination.substring("/topic/company.".length());
+            int dotIdx = rest.indexOf('.');
+            if (dotIdx <= 0) return false;
+            String companyIdStr = rest.substring(0, dotIdx);
+            String channel = rest.substring(dotIdx + 1);
+            if (!"vehicles".equals(channel) && !"devices".equals(channel) && !"incidents".equals(channel)) {
+                return false;
+            }
+            try {
+                Long targetCompanyId = Long.valueOf(companyIdStr);
+                return hasRole(authentication, "ADMIN")
+                        || (hasRole(authentication, "MANAGER")
+                            && user.getCompanyId() != null
+                            && user.getCompanyId().equals(targetCompanyId));
+            } catch (NumberFormatException ex) {
+                return false;
+            }
         }
         if ("/topic/simulation.vehicles".equals(destination)) {
             return user.isDemo() && (hasRole(authentication, "MANAGER") || hasRole(authentication, "ADMIN") || hasRole(authentication, "DRIVER"));

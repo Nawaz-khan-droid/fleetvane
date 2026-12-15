@@ -120,7 +120,10 @@ public class TrackingService {
                 false
         );
 
-        // Broadcast to manager fleet-map (all vehicles)
+        if (resolvedCompanyId != null) {
+            ws.convertAndSend("/topic/company." + resolvedCompanyId + ".vehicles", event);
+        }
+        // Broadcast to admin live-map
         ws.convertAndSend("/topic/fleet.vehicles", event);
 
         // Broadcast to per-shipment tracking page

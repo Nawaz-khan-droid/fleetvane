@@ -785,6 +785,8 @@ export default function ManagerFleet() {
   // --- WEB_SOCKET LIVE TRACKING (Real vs Simulation cleanly separated) ---
   useTrackingWebSocket({
     token: authState.token,
+    companyId: authState.user?.companyId,
+    isAdmin: authState.user?.role === 'ADMIN',
     subscribeFleet: true,
     subscribeSimulation: isDemoAccount && isSimulating,
     onVehicleUpdate: (loc) => {

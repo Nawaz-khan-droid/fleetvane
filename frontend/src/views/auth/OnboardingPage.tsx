@@ -36,7 +36,7 @@ export default function OnboardingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyName.trim() || !phone.trim() || !sizeMetric) {
+    if (!companyName.trim() || !sizeMetric) {
       toast.error('Please fill out all required fields');
       return;
     }
@@ -51,8 +51,8 @@ export default function OnboardingPage() {
         },
         body: JSON.stringify({
           role,
-          companyName,
-          phoneNumber: phone,
+          companyName: companyName.trim(),
+          phoneNumber: phone.trim() || null,
           metric: sizeMetric,
           industry,
         }),
@@ -175,15 +175,14 @@ export default function OnboardingPage() {
                 </div>
 
                 <div>
-                  <Label className={theme.form.label}>Contact Number *</Label>
+                  <Label className={theme.form.label}>Contact Number (Optional)</Label>
                   <div className="relative mt-1.5">
                     <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <Input
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+1 (555) 000-0000"
+                      placeholder="+91 98000 00000 (optional)"
                       className="pl-10 rounded-xl"
-                      required
                     />
                   </div>
                 </div>

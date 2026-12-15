@@ -11,7 +11,7 @@ public record CompleteOnboardingRequest(
     @NotBlank(message = "Company Name is required")
     String companyName,
     
-    @NotBlank(message = "Phone Number is required")
+    @Pattern(regexp = "^$|^[+0-9() -]{7,20}$", message = "Phone number must be valid if provided")
     String phoneNumber,
     
     String metric,

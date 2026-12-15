@@ -269,7 +269,9 @@ public class AuthService {
         }
 
         user.setRole(targetRole);
-        user.setPhoneNumber(request.phoneNumber());
+        user.setPhoneNumber(request.phoneNumber() != null && !request.phoneNumber().isBlank()
+                ? request.phoneNumber().trim()
+                : null);
         
         if ("MANAGER".equals(targetRole)) {
             if (companyRepository == null) {
