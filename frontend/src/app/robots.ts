@@ -1,17 +1,15 @@
 import type { MetadataRoute } from 'next';
-
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.RENDER_EXTERNAL_URL ||
-  'https://fleetvane-frontend-ms6s.onrender.com';
+import { HAS_CONFIGURED_SITE_URL, SITE_URL } from '@/lib/siteUrl';
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/about', '/privacy', '/terms', '/login', '/signup'],
+        allow: ['/', '/about', '/privacy', '/terms'],
         disallow: [
+          '/dashboard',
+          '/settings',
           '/api/',
           '/admin/',
           '/manager/',
@@ -22,6 +20,6 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
-    host: SITE_URL,
+    ...(HAS_CONFIGURED_SITE_URL ? { host: SITE_URL } : {}),
   };
 }

@@ -5,11 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "next-themes";
 import Providers from "./Providers";
 import { FLEETVANE_FAQS } from "@/data/faq";
-
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.RENDER_EXTERNAL_URL ||
-  "https://fleetvane-frontend-ms6s.onrender.com";
+import { HAS_CONFIGURED_SITE_URL, METADATA_BASE, SITE_URL } from "@/lib/siteUrl";
 
 const jsonLdGraph = {
   "@context": "https://schema.org",
@@ -21,7 +17,7 @@ const jsonLdGraph = {
       operatingSystem: "Web, Android (via Traccar Client)",
       url: SITE_URL,
       description:
-        "Hardware-free multi-tenant B2B fleet management platform combining smartphone Traccar Client GPS telemetry, OSRM road corridor routing, WebSocket updates, and digital Proof of Delivery.",
+        "Hardware-free multi-tenant B2B fleet management platform combining smartphone Traccar Client GPS telemetry, OSRM road route simulation, WebSocket updates, and digital Proof of Delivery.",
       offers: {
         "@type": "Offer",
         price: "0",
@@ -29,8 +25,8 @@ const jsonLdGraph = {
       },
       featureList: [
         "Hardware-free mobile GPS telemetry via Traccar Client",
-        "Role-based consoles for Fleet Managers, Drivers, Clients, and Admin",
-        "OSRM route calculation and Leaflet / Google Maps corridor visualization",
+        "Role-based consoles for Fleet Managers, Drivers, and Clients",
+        "OSRM route simulation and Leaflet / Google Maps visualization",
         "Full-truckload capacity validation and Proof of Delivery capture",
         "Automated 30-day telemetry retention and self-service Danger Zone deletion",
       ],
@@ -60,32 +56,32 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
+  ...(METADATA_BASE ? { metadataBase: METADATA_BASE } : {}),
   manifest: '/manifest.json',
   title: {
-    default: "FleetVane — Hardware-Free B2B Fleet & GPS Telemetry Platform",
+    default: "FleetVane — Fleet Telemetry & OSRM Route Simulation Platform",
     template: "%s | FleetVane",
   },
   description:
-    "Hardware-free multi-tenant B2B fleet management and logistics testing platform with Traccar Client mobile GPS telemetry, OSRM road routing, WebSocket live updates, and digital Proof of Delivery.",
+    "Multi-tenant B2B fleet telemetry and OSRM route simulation platform connecting managers, drivers, and shippers via smartphone Traccar Client GPS and digital Proof of Delivery.",
   keywords: [
     "FleetVane",
-    "hardware-free fleet management",
+    "fleet telemetry platform",
     "Traccar Client GPS telemetry",
+    "OSRM route simulation",
     "B2B shipment tracking",
-    "OSRM route optimization",
     "multi-tenant dispatch platform",
     "digital proof of delivery",
   ],
   alternates: {
-    canonical: "/",
+    canonical: HAS_CONFIGURED_SITE_URL ? "/" : `${SITE_URL}/`,
   },
   authors: [{ name: "FleetVane Project Contributors" }],
   openGraph: {
-    title: "FleetVane — Hardware-Free B2B Fleet & GPS Telemetry Platform",
+    title: "FleetVane — Fleet Telemetry & OSRM Route Simulation Platform",
     description:
-      "Replace manual dispatch calls with smartphone Traccar GPS telemetry, OSRM road geometry, role-based portals, and timestamped shipment lifecycles.",
-    url: SITE_URL,
+      "Streamline B2B dispatch, OSRM route calculation, smartphone Traccar GPS telemetry, and delivery tracking in one multi-tenant workspace.",
+    ...(HAS_CONFIGURED_SITE_URL ? { url: SITE_URL } : {}),
     type: "website",
     siteName: "FleetVane",
     images: [
@@ -93,15 +89,15 @@ export const metadata: Metadata = {
         url: "/logo.png",
         width: 512,
         height: 512,
-        alt: "FleetVane Platform Logo",
+        alt: "FleetVane Fleet Telemetry Platform Logo",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "FleetVane — Hardware-Free B2B Fleet & GPS Telemetry Platform",
+    title: "FleetVane — Fleet Telemetry & OSRM Route Simulation Platform",
     description:
-      "Multi-tenant B2B shipment tracking, OSRM road routing, and smartphone GPS telemetry without dedicated tracker hardware.",
+      "Multi-tenant B2B shipment tracking, OSRM road route simulation, and smartphone GPS telemetry without dedicated hardware.",
     images: ["/logo.png"],
   },
   robots: {
@@ -134,8 +130,8 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <Providers>
             {children}
-            <Toaster />
           </Providers>
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>

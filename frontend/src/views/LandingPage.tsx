@@ -54,11 +54,63 @@ const vehicles = [
   { img: '/vehicle-hauler.png', name: t.landing.vehicle3Name, desc: t.landing.vehicle3Desc, accent: 'border-b-4 border-b-slate-500' },
 ];
 
-const techStackPillars = [
-  'OSRM Routing',
-  'Traccar Telemetry',
-  'Interactive Maps',
-  'Cloud PostgreSQL',
+function SpringBootIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2 3.5 7v10L12 22l8.5-5V7L12 2Z" />
+      <path d="M12 7v5" />
+      <path d="M8.8 9.2a4.5 4.5 0 1 0 6.4 0" />
+    </svg>
+  );
+}
+
+function SupabaseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M13 2 4.5 13.5h6.5L10 22l9.5-11.5H13V2Z" />
+    </svg>
+  );
+}
+
+function OsrmIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="6" cy="18" r="2.5" />
+      <circle cx="18" cy="6" r="2.5" />
+      <path d="M8.5 18H13a3 3 0 0 0 3-3V9.5a2 2 0 0 1 2-2" />
+      <path d="M6 15.5V9a3 3 0 0 1 3-3h6.5" />
+    </svg>
+  );
+}
+
+function TraccarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M16.24 7.76a6 6 0 0 1 0 8.49" />
+      <path d="M7.76 16.24a6 6 0 0 1 0-8.49" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      <path d="M4.93 19.07a10 10 0 0 1 0-14.14" />
+    </svg>
+  );
+}
+
+function MapsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Z" />
+      <path d="M9 4v13.5" />
+      <path d="M15 6.5V20" />
+    </svg>
+  );
+}
+
+const poweredByTools = [
+  { name: 'Spring Boot (Java)', Icon: SpringBootIcon },
+  { name: 'Supabase', Icon: SupabaseIcon },
+  { name: 'OSRM', Icon: OsrmIcon },
+  { name: 'Traccar', Icon: TraccarIcon },
+  { name: 'Leaflet & Google Maps', Icon: MapsIcon },
 ];
 
 const TRACCAR_PLAY_STORE_URL =
@@ -88,7 +140,7 @@ const platformCapabilities = [
 ];
 
 const footerColumns = [
-  { heading: t.footer.company, links: [t.footer.contact] },
+  { heading: t.footer.company, links: [t.nav.about, t.footer.contact] },
   { heading: t.footer.legal, links: [t.footer.privacyPolicy, t.footer.termsOfService] },
 ];
 
@@ -128,7 +180,7 @@ function TiltCard({ img, name, desc, accent, onContactClick }: { img: string; na
       style={{ transition: 'transform 0.3s ease-out' }}
     >
       <div className="relative h-48 sm:h-56 overflow-hidden bg-slate-100 dark:bg-slate-800">
-        <img src={img} alt={name} className="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
+        <img src={img} alt={`${name} commercial fleet vehicle`} className="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
       </div>
       <div className="p-6">
         <h3 className="text-xl font-bold text-slate-900 dark:text-white font-serif">{name}</h3>
@@ -178,6 +230,7 @@ export default function LandingPage() {
       <div
         className="fixed top-0 left-0 h-1 bg-blue-600 z-[60] transition-all duration-75 ease-out"
         style={{ width: `${scrollProgress}%` }}
+        aria-label="Page reading progress"
         role="progressbar"
         aria-valuenow={Math.round(scrollProgress)}
         aria-valuemin={0}
@@ -191,9 +244,10 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => navigate('/')}
+              aria-label="Go to FleetVane home page"
               className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
             >
-              <img src="/logo.png" alt="FleetVane" className="w-8 h-8 object-contain shadow-sm rounded-xl" />
+              <img src="/logo.png" alt="FleetVane platform logo" className="w-8 h-8 object-contain shadow-sm rounded-xl" />
               <span className="font-serif tracking-tight">{t.brand.name}</span>
             </button>
 
@@ -297,25 +351,45 @@ export default function LandingPage() {
               </motion.div>
             </motion.div>
 
-            {/* Trust / Tech Strip */}
+            {/* Powered By Marquee */}
             <motion.div
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true, amount: 0.3 }}
               variants={fadeUp}
-              className="mt-16 flex flex-wrap justify-center items-center gap-3 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300"
+              className="mt-16 text-center space-y-4"
             >
-              <span className="uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">Powered by</span>
-              {techStackPillars.map((item, idx) => (
-                <span key={item} className="inline-flex items-center gap-3">
-                  <span className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-                    {item}
-                  </span>
-                  {idx < techStackPillars.length - 1 && (
-                    <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">&bull;</span>
-                  )}
-                </span>
-              ))}
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">
+                POWERED BY
+              </p>
+
+              <div className="powered-marquee-viewport py-1">
+                <div className="powered-marquee-track">
+                  <ul className="powered-marquee-group list-none m-0 p-0">
+                    {poweredByTools.map(({ name, Icon }) => (
+                      <li
+                        key={name}
+                        className="inline-flex items-center gap-2.5 whitespace-nowrap text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors select-none"
+                      >
+                        <Icon />
+                        <span>{name}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="powered-marquee-group" aria-hidden="true">
+                    {poweredByTools.map(({ name, Icon }) => (
+                      <span
+                        key={`${name}-dup`}
+                        className="inline-flex items-center gap-2.5 whitespace-nowrap text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors select-none"
+                      >
+                        <Icon />
+                        <span>{name}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </motion.div>
           </div>
         </section>
@@ -477,7 +551,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-12">
             <div className="col-span-2 md:col-span-1 space-y-6">
               <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-xl">
-                <img src="/logo.png" alt="FleetVane" className="w-6 h-6 object-contain" />
+                <img src="/logo.png" alt="FleetVane platform logo" className="w-6 h-6 object-contain" />
                 <span className="font-serif">{t.brand.name}</span>
               </div>
               <p className="text-sm text-slate-500 dark:text-slate-400 font-sans leading-relaxed">
@@ -491,16 +565,32 @@ export default function LandingPage() {
                 <ul className="space-y-4">
                   {col.links.map((link) => {
                     const isContact = link === t.footer.contact;
+                    const isAbout = link === t.nav.about;
                     const isPrivacy = link === t.footer.privacyPolicy;
+                    const href = isAbout ? '/about' : isPrivacy ? '/privacy' : '/terms';
                     return (
                       <li key={link}>
-                        <button
-                          type="button"
-                          onClick={isContact ? openContactSales : isPrivacy ? () => navigate('/privacy') : () => navigate('/terms')}
-                          className="text-sm text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors footer-link-anim text-left"
-                        >
-                          {link}
-                        </button>
+                        {isContact ? (
+                          <button
+                            type="button"
+                            onClick={openContactSales}
+                            aria-label="Contact developer via email"
+                            className="text-sm text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors footer-link-anim text-left"
+                          >
+                            {link}
+                          </button>
+                        ) : (
+                          <a
+                            href={href}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              navigate(href);
+                            }}
+                            className="text-sm text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors footer-link-anim text-left inline-block"
+                          >
+                            {link}
+                          </a>
+                        )}
                       </li>
                     );
                   })}

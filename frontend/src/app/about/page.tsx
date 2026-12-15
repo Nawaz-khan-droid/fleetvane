@@ -1,19 +1,20 @@
 import type { Metadata } from 'next';
 import AboutPage from '@/views/AboutPage';
+import { HAS_CONFIGURED_SITE_URL, SITE_URL } from '@/lib/siteUrl';
 
 export const metadata: Metadata = {
-  title: 'About FleetVane — B2B Fleet Architecture, Workflows & Roadmap',
+  title: 'About FleetVane — Fleet Telemetry & OSRM Architecture',
   description:
-    'Learn how FleetVane streamlines B2B fleet management with multi-tenant Manager, Driver, and Client consoles, smartphone GPS telemetry via Traccar Client, and OSRM route calculation.',
+    'Learn how FleetVane streamlines B2B fleet management with multi-tenant Manager, Driver, and Client consoles, smartphone GPS telemetry via Traccar Client, and OSRM route simulation.',
   alternates: {
-    canonical: '/about',
+    canonical: HAS_CONFIGURED_SITE_URL ? '/about' : `${SITE_URL}/about`,
   },
   openGraph: {
     title: 'About FleetVane — Multi-Tenant B2B Fleet Architecture',
     description:
       'Discover FleetVane workflows, problem statement, hardware-free Traccar GPS streaming, OSRM routing, and future roadmap.',
     type: 'website',
-    url: '/about',
+    url: HAS_CONFIGURED_SITE_URL ? '/about' : `${SITE_URL}/about`,
     images: ['/hero-fleet.png'],
   },
 };
@@ -23,8 +24,9 @@ export default function AboutRoutePage() {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
     name: 'About FleetVane',
+    url: `${SITE_URL}/about`,
     description:
-      'Overview of FleetVane, an educational multi-tenant B2B fleet coordination platform built with Spring Boot and Next.js using Traccar Client GPS telemetry and OSRM routing.',
+      'Overview of FleetVane, a multi-tenant B2B fleet coordination platform built with Spring Boot and Next.js using Traccar Client GPS telemetry and OSRM routing.',
     mainEntity: {
       '@type': 'SoftwareApplication',
       name: 'FleetVane',

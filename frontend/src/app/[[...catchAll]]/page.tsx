@@ -1,7 +1,8 @@
 'use client'
 
-import React, { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { AuthProvider } from '@/context/AuthContext';
+import React, { useEffect, useMemo } from 'react';
+import { usePathname } from 'next/navigation';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { NotificationProvider } from '@/context/NotificationContext';
 import { RouterProvider, useRouter } from '@/context/RouterContext';
 import { ProtectedRoute } from '@/components/fleet/ProtectedRoute';
@@ -46,12 +47,6 @@ import CommandPalette from '@/components/shared/CommandPalette';
 
 import t from '@/locales/en.json';
 
-/** SSR-safe client mount detection using useSyncExternalStore */
-const emptySubscribe = () => () => {};
-function useIsMounted() {
-  return useSyncExternalStore(emptySubscribe, () => true, () => false);
-}
-
 /** Map routes to locale-based page titles */
 function getPageTitle(route: string): string {
   const map: Record<string, string> = {
@@ -70,15 +65,44 @@ function getPageTitle(route: string): string {
     '/manager/devices': 'GPS Devices',
     '/manager/settings': t.manager.settingsTitle,
     '/manager/profile': t.manager.profileTitle,
+    '/manager/directory': 'Directory',
   };
   return map[route] || 'Dashboard';
 }
 
+function RoleRedirect({ target }: { target: 'dashboard' | 'settings' }) {
+  const { state } = useAuth();
+  const { navigate } = useRouter();
+
+  useEffect(() => {
+    if (state.isLoading) return;
+    if (!state.user) {
+      navigate('/login');
+      return;
+    }
+    if (state.user.role === 'ADMIN') {
+      navigate('/admin');
+    } else if (state.user.role === 'CLIENT') {
+      navigate(target === 'settings' ? '/client/profile' : '/client/dashboard');
+    } else if (state.user.role === 'DRIVER') {
+      navigate(target === 'settings' ? '/driver/profile' : '/driver/dashboard');
+    } else {
+      navigate(target === 'settings' ? '/manager/settings' : '/manager/dashboard');
+    }
+  }, [state.isLoading, state.user, navigate, target]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
+    </div>
+  );
+}
+
 /**
- * AppRouter — Uses useMemo to prevent unnecessary re-creation of layout trees.
+ * AppRouter — Maps clean path-based URLs deterministically across public and role consoles.
  */
 function AppRouter() {
-  const { route, params } = useRouter();
+  const { route } = useRouter();
 
   const content = useMemo(() => {
     // ─── PUBLIC ROUTES ──────────────────────────────────────────
@@ -89,37 +113,54 @@ function AppRouter() {
     if (route === '/about') return <AboutPage />;
     if (route === '/privacy') return <LegalPrivacyPage />;
     if (route === '/terms') return <LegalTermsPage />;
+    if (route === '/dashboard') return <RoleRedirect target="dashboard" />;
+    if (route === '/settings') return <RoleRedirect target="settings" />;
 
     // ─── CLIENT BRANCH ──────────────────────────────────────────
-    if (route.startsWith('/client')) {
+    if (route === '/client' || route.startsWith('/client/')) {
+      const activeRoute = route === '/client' ? '/client/dashboard' : route;
       return (
         <ProtectedRoute allowedRoles={['CLIENT']}>
-          <ClientLayout title={getPageTitle(route)}>
-            {route === '/client/dashboard' && <ClientDashboard />}
-            {route === '/client/track' && <ClientTrackPage />}
-            {route === '/client/profile' && <ClientProfile />}
+          <ClientLayout title={getPageTitle(activeRoute)}>
+            {activeRoute === '/client/track' ? (
+              <ClientTrackPage />
+            ) : activeRoute === '/client/profile' ? (
+              <ClientProfile />
+            ) : (
+              <ClientDashboard />
+            )}
           </ClientLayout>
         </ProtectedRoute>
       );
     }
 
     // ─── DRIVER BRANCH ──────────────────────────────────────────
-    if (route.startsWith('/driver')) {
-      const activeRoute = route === '/driver/reports' ? '/driver/report' : route;
+    if (route === '/driver' || route.startsWith('/driver/')) {
+      const activeRoute =
+        route === '/driver'
+          ? '/driver/dashboard'
+          : route === '/driver/reports'
+            ? '/driver/report'
+            : route;
       return (
         <ProtectedRoute allowedRoles={['DRIVER']}>
           <DriverLayout title={getPageTitle(activeRoute)}>
-            {activeRoute === '/driver/dashboard' && <DriverDashboard />}
-            {activeRoute === '/driver/route' && <DriverRoute />}
-            {activeRoute === '/driver/report' && <DriverReport />}
-            {activeRoute === '/driver/profile' && <DriverProfile />}
+            {activeRoute === '/driver/route' ? (
+              <DriverRoute />
+            ) : activeRoute === '/driver/report' ? (
+              <DriverReport />
+            ) : activeRoute === '/driver/profile' ? (
+              <DriverProfile />
+            ) : (
+              <DriverDashboard />
+            )}
           </DriverLayout>
         </ProtectedRoute>
       );
     }
 
     // ─── ADMIN BRANCH (Dedicated Admin Console Pages) ──────────
-    if (route.startsWith('/admin')) {
+    if (route === '/admin' || route.startsWith('/admin/')) {
       const adminTitles: Record<string, string> = {
         '/admin': 'Platform Overview',
         '/admin/managers': 'Fleet Managers Directory',
@@ -136,26 +177,36 @@ function AppRouter() {
     }
 
     // ─── MANAGER BRANCH ─────────────────────────────────────────
-    if (route.startsWith('/manager')) {
-      const activeRoute = route;
+    if (route === '/manager' || route.startsWith('/manager/')) {
+      const activeRoute = route === '/manager' ? '/manager/dashboard' : route;
       return (
         <ProtectedRoute allowedRoles={['MANAGER', 'ADMIN']}>
           <ManagerLayout title={getPageTitle(activeRoute)}>
-            {activeRoute === '/manager/dashboard' && <ManagerDashboard />}
-            {activeRoute === '/manager/fleet' && <ManagerFleet />}
-            {activeRoute === '/manager/shipments' && <ManagerShipments />}
-            {activeRoute === '/manager/drivers' && <ManagerDrivers />}
-            {activeRoute === '/manager/incidents' && <ManagerIncidents />}
-            {activeRoute === '/manager/devices' && <ManagerDevices />}
-            {activeRoute === '/manager/settings' && <ManagerSettings />}
-            {activeRoute === '/manager/profile' && <ManagerProfile />}
-            {activeRoute === '/manager/directory' && <ManagerDirectory />}
+            {activeRoute === '/manager/fleet' ? (
+              <ManagerFleet />
+            ) : activeRoute === '/manager/shipments' ? (
+              <ManagerShipments />
+            ) : activeRoute === '/manager/drivers' ? (
+              <ManagerDrivers />
+            ) : activeRoute === '/manager/incidents' ? (
+              <ManagerIncidents />
+            ) : activeRoute === '/manager/devices' ? (
+              <ManagerDevices />
+            ) : activeRoute === '/manager/settings' ? (
+              <ManagerSettings />
+            ) : activeRoute === '/manager/profile' ? (
+              <ManagerProfile />
+            ) : activeRoute === '/manager/directory' ? (
+              <ManagerDirectory />
+            ) : (
+              <ManagerDashboard />
+            )}
           </ManagerLayout>
         </ProtectedRoute>
       );
     }
 
-    // ─── 404 ──────────────────────────────────────────────────────
+    // ─── FALLBACK ───────────────────────────────────────────────
     return <LandingPage />;
   }, [route]);
 
@@ -163,18 +214,13 @@ function AppRouter() {
 }
 
 export default function Home() {
-  const mounted = useIsMounted();
-
-  if (!mounted) {
-    // Render a minimal shell that matches both server and client
-    return <div className="min-h-screen bg-background" />;
-  }
+  const pathname = usePathname() || '/';
 
   return (
     <ErrorBoundary>
       <AuthProvider>
         <NotificationProvider>
-          <RouterProvider>
+          <RouterProvider initialRoute={pathname}>
             <AppRouter />
             <CommandPalette />
           </RouterProvider>

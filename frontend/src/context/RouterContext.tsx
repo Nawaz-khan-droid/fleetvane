@@ -20,108 +20,124 @@ interface RouterContextValue {
 
 const RouterContext = createContext<RouterContextValue | undefined>(undefined);
 
-// ─── Parse hash (SSR-safe) ──────────────────────────────────
-function parseHashSafe(): RouterState {
-  if (typeof window === 'undefined') return { route: '/', params: {}, previousRoute: '/' };
-  const { route, params } = parseHash();
-  return { route, params, previousRoute: '/' };
+function normalizeRoutePath(rawPath: string): string {
+  let clean = (rawPath || '/').trim().replace(/^#+/, '');
+  const qIndex = clean.indexOf('?');
+  if (qIndex >= 0) clean = clean.slice(0, qIndex);
+  clean = clean.replace(/\/+/g, '/');
+  if (!clean.startsWith('/')) clean = '/' + clean;
+  if (clean.length > 1 && clean.endsWith('/')) clean = clean.slice(0, -1);
+  return clean || '/';
 }
 
-// ─── Parse hash into route + params (SSR-safe) ─────────────
-function parseHash(): { route: string; params: Record<string, string> } {
-  if (typeof window === 'undefined') return { route: '/', params: {} };
-  let hash = window.location.hash.slice(1);
-  if (hash.startsWith('#')) {
-    hash = hash.replace(/^#+/, '');
-  }
-
-  let route = hash.split('?')[0];
-  let qs = hash.split('?')[1];
-
-  // If hash is empty or root, check if pathname provides the route (direct URL / F5 refresh)
-  if (!route || route === '' || route === '/') {
-    const pathname = window.location.pathname;
-    if (pathname && pathname !== '/') {
-      route = pathname;
-      if (window.location.search) {
-        qs = window.location.search.slice(1);
-      }
-    } else {
-      route = '/';
-    }
-  }
-
-  if (!route.startsWith('/')) {
-    route = '/' + route;
-  }
-
+function parseQueryParams(search: string): Record<string, string> {
   const params: Record<string, string> = {};
-  if (qs) {
-    qs.split('&').forEach((pair) => {
-      const [k, v] = pair.split('=');
-      if (k && v !== undefined) params[k] = decodeURIComponent(v);
-    });
+  if (!search) return params;
+  const searchParams = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  searchParams.forEach((val, key) => {
+    params[key] = val;
+  });
+  return params;
+}
+
+function parseBrowserLocation(): { route: string; params: Record<string, string>; promotedFromHash: boolean } {
+  if (typeof window === 'undefined') {
+    return { route: '/', params: {}, promotedFromHash: false };
   }
 
-  // Also include query params from window.location.search if not already present
-  if (typeof window !== 'undefined' && window.location.search) {
-    const searchParams = new URLSearchParams(window.location.search);
-    searchParams.forEach((val, key) => {
-      if (!params[key]) {
-        params[key] = val;
-      }
-    });
+  // Promote legacy `#/path?x=1` URLs into clean path URLs without `#`
+  const rawHash = window.location.hash || '';
+  if (rawHash.startsWith('#/')) {
+    const hashBody = rawHash.replace(/^#+/, '');
+    const [hashPath, hashQs] = hashBody.split('?');
+    const cleanRoute = normalizeRoutePath(hashPath);
+    const mergedParams = {
+      ...parseQueryParams(window.location.search),
+      ...parseQueryParams(hashQs ? `?${hashQs}` : ''),
+    };
+    const qs = Object.keys(mergedParams).length > 0 ? `?${new URLSearchParams(mergedParams).toString()}` : '';
+    window.history.replaceState(null, '', `${cleanRoute}${qs}`);
+    return { route: cleanRoute, params: mergedParams, promotedFromHash: true };
   }
 
-  return { route, params };
+  return {
+    route: normalizeRoutePath(window.location.pathname),
+    params: parseQueryParams(window.location.search),
+    promotedFromHash: false,
+  };
 }
 
 // ─── Provider ─────────────────────────────────────────────────
-export function RouterProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<RouterState>(() => parseHashSafe());
+export function RouterProvider({
+  children,
+  initialRoute = '/',
+}: {
+  children: ReactNode;
+  initialRoute?: string;
+}) {
+  const [state, setState] = useState<RouterState>(() => ({
+    route: normalizeRoutePath(initialRoute),
+    params: {},
+    previousRoute: '/',
+  }));
 
-  // Listen for hash and popstate changes (client-only subscription pattern)
+  // Sync query params, normalize any legacy hash URLs, and listen for Back/Forward navigation
   useEffect(() => {
-    const handleRouteChange = () => {
-      const p = parseHash();
+    const syncFromBrowser = () => {
+      const parsed = parseBrowserLocation();
       setState((prev) => ({
-        route: p.route,
-        params: p.params,
-        previousRoute: prev.route,
+        route: parsed.route,
+        params: parsed.params,
+        previousRoute: prev.route === parsed.route ? prev.previousRoute : prev.route,
       }));
     };
-    window.addEventListener('hashchange', handleRouteChange);
-    window.addEventListener('popstate', handleRouteChange);
+
+    syncFromBrowser();
+    window.addEventListener('popstate', syncFromBrowser);
+    window.addEventListener('hashchange', syncFromBrowser);
     return () => {
-      window.removeEventListener('hashchange', handleRouteChange);
-      window.removeEventListener('popstate', handleRouteChange);
+      window.removeEventListener('popstate', syncFromBrowser);
+      window.removeEventListener('hashchange', syncFromBrowser);
     };
   }, []);
 
   const navigate = useCallback((path: string, params?: Record<string, string>) => {
-    let cleanPath = path.trim();
-    if (cleanPath.startsWith('#')) {
-      cleanPath = cleanPath.replace(/^#+/, '');
+    const trimmed = path.trim().replace(/^#+/, '');
+    const [rawPathPart, inlineQs] = trimmed.split('?');
+    const cleanPath = normalizeRoutePath(rawPathPart);
+
+    const mergedParams: Record<string, string> = {
+      ...parseQueryParams(inlineQs ? `?${inlineQs}` : ''),
+      ...(params || {}),
+    };
+    const qs =
+      Object.keys(mergedParams).length > 0
+        ? `?${new URLSearchParams(mergedParams).toString()}`
+        : '';
+    const nextUrl = `${cleanPath}${qs}`;
+
+    if (typeof window !== 'undefined') {
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl !== nextUrl || window.location.hash) {
+        window.history.pushState(null, '', nextUrl);
+      }
+      window.scrollTo(0, 0);
     }
-    if (!cleanPath.startsWith('/')) {
-      cleanPath = '/' + cleanPath;
-    }
-    const qs = params && Object.keys(params).length > 0 ? '?' + new URLSearchParams(params).toString() : '';
-    window.location.hash = cleanPath + qs;
-    window.scrollTo(0, 0);
+
     setState((prev) => ({
       route: cleanPath,
-      params: params || {},
-      previousRoute: prev.route,
+      params: mergedParams,
+      previousRoute: prev.route === cleanPath ? prev.previousRoute : prev.route,
     }));
   }, []);
 
   const goBack = useCallback(() => {
     setState((prev) => {
-      let target = prev.previousRoute;
-      if (target.startsWith('#')) target = target.replace(/^#+/, '');
-      if (!target.startsWith('/')) target = '/' + target;
-      window.location.hash = target;
+      const target = normalizeRoutePath(prev.previousRoute || '/');
+      if (typeof window !== 'undefined') {
+        window.history.pushState(null, '', target);
+        window.scrollTo(0, 0);
+      }
       return { route: target, params: {}, previousRoute: '/' };
     });
   }, []);
@@ -153,12 +169,12 @@ export function useSafeRouter(): RouterContextValue {
   const ctx = useContext(RouterContext);
   if (ctx) return ctx;
   return {
-    route: typeof window !== 'undefined' ? window.location.pathname : '/',
+    route: typeof window !== 'undefined' ? normalizeRoutePath(window.location.pathname) : '/',
     params: {},
     previousRoute: '/',
     navigate: (path: string) => {
       if (typeof window !== 'undefined') {
-        window.location.href = path.startsWith('/') ? path : `/${path}`;
+        window.location.href = normalizeRoutePath(path);
       }
     },
     goBack: () => {

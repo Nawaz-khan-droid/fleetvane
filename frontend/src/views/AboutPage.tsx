@@ -149,7 +149,7 @@ export default function AboutPage() {
               onClick={(e) => go(e, '/')}
               className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
             >
-              <img src="/logo.png" alt="FleetVane" className="w-8 h-8 object-contain rounded-xl shadow-xs" />
+              <img src="/logo.png" alt="FleetVane platform logo" className="w-8 h-8 object-contain rounded-xl shadow-xs" />
               <span className="font-serif tracking-tight">FleetVane</span>
             </a>
             <span className="hidden sm:inline-block text-slate-300 dark:text-slate-700">/</span>
@@ -191,7 +191,7 @@ export default function AboutPage() {
               Multi-Tenant B2B Fleet Coordination Without Specialized Hardware
             </h1>
             <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed max-w-4xl">
-              FleetVane is an independent educational and testing B2B fleet management platform connecting manufacturers
+              FleetVane is a multi-tenant B2B fleet management platform connecting manufacturers
               and shippers with fleet operators to streamline shipment vehicle requests, trip dispatch, OSRM road route
               mapping, and delivery tracking via smartphone GPS telemetry in one unified workspace.
             </p>
@@ -414,8 +414,8 @@ export default function AboutPage() {
       <footer className="bg-white dark:bg-[#020617] border-t border-slate-200 dark:border-slate-800 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-blue-600" />
-            <span>FleetVane &middot; Independent Group Software Project (Educational &amp; Testing Only)</span>
+            <CheckCircle2 className="w-4 h-4 text-blue-600" aria-hidden="true" />
+            <span>FleetVane &middot; Hardware-Free B2B Fleet &amp; Telemetry Platform</span>
           </div>
           <div className="flex items-center gap-6">
             <a href="/" onClick={(e) => go(e, '/')} className="hover:text-slate-900 dark:hover:text-white">Home</a>

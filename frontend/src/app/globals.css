@@ -332,3 +332,47 @@ select:focus-visible,
 .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
 .scrollbar-thin::-webkit-scrollbar-thumb { background-color: rgba(156, 163, 175, 0.5); border-radius: 20px; }
 .dark .scrollbar-thin::-webkit-scrollbar-thumb { background-color: rgba(75, 85, 99, 0.5); }
+
+/* -- Landing Powered-By Marquee ------------------------- */
+@keyframes poweredMarqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.powered-marquee-viewport {
+  max-width: 680px;
+  margin: 0 auto;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 15%, black 85%, transparent);
+}
+
+.powered-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: poweredMarqueeScroll 24s linear infinite;
+}
+
+.powered-marquee-viewport:hover .powered-marquee-track {
+  animation-play-state: paused;
+}
+
+.powered-marquee-group {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4.5rem;
+  padding-right: 4.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .powered-marquee-track {
+    animation: none;
+  }
+}

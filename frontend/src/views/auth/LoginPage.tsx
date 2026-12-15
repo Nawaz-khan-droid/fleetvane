@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Lock, Eye, EyeOff, Loader2, Truck, Shield, Map, BarChart3, ChevronRight, Package } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,7 +33,22 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [slowWarmup, setSlowWarmup] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Pre-warm the backend instance while user views the login form (helps free-tier cold starts)
+  useEffect(() => {
+    fetch('/api/health', { cache: 'no-store' }).catch(() => null);
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowWarmup(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowWarmup(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -221,6 +236,12 @@ export default function LoginPage() {
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronRight className="w-4 h-4" />}
               {loading ? t.auth.loggingIn : t.auth.loginBtn}
             </Button>
+
+            {slowWarmup && (
+              <p className="text-xs text-center text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-lg px-3 py-2">
+                Waking up backend server — free-tier cold starts can take 45–90 seconds. Hang tight!
+              </p>
+            )}
           </form>
 
           <p className="text-sm text-slate-500 dark:text-slate-400 text-center mt-6">
