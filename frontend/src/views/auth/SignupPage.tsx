@@ -97,7 +97,7 @@ export default function SignupPage() {
         </div>
 
         <div className="relative z-10">
-          <p className="text-xs text-blue-300/60">Trusted by logistics teams across India</p>
+          <p className="text-xs text-blue-300/60">Powered by OSRM Routing &bull; Traccar Telemetry &bull; Interactive Maps &bull; Cloud PostgreSQL</p>
         </div>
       </div>
 

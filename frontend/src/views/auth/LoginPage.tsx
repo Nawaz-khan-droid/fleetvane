@@ -115,9 +115,9 @@ export default function LoginPage() {
           })}
         </div>
 
-        {/* Bottom trusted by */}
+        {/* Bottom strip */}
         <div className="relative z-10">
-          <p className="text-xs text-blue-300/60">Trusted by logistics teams across India</p>
+          <p className="text-xs text-blue-300/60">Powered by OSRM Routing &bull; Traccar Telemetry &bull; Interactive Maps &bull; Cloud PostgreSQL</p>
         </div>
       </div>
 
@@ -145,7 +145,7 @@ export default function LoginPage() {
 
           {/* Demo quick-fill */}
           <div className="mb-6">
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Try Live Demo (Pre-loaded Fleet)</p>
+            <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">Try Live Demo</p>
             <div className="flex gap-2">
               {demoAccounts.map((acc) => (
                 <button

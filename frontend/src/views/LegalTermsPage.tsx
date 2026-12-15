@@ -105,7 +105,7 @@ export default function LegalTermsPage() {
               <div>
                 <h1 className={`${theme.typography.h2} ${theme.darkMode.headingText}`}>Terms of Use &amp; Platform Disclaimer</h1>
                 <p className={`text-slate-500 mt-1 ${theme.typography.caption}`}>
-                  FleetVane — Independent Group Software Project (Maharashtra, India)
+                  FleetVane — Independent Group Software Project (Educational &amp; Testing Beta)
                 </p>
               </div>
             </div>
@@ -158,12 +158,11 @@ export default function LegalTermsPage() {
                       <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20 p-5 space-y-3 text-sm text-slate-700 dark:text-slate-300">
                         <p>
                           <strong>1. Independent Group Project:</strong> This application is an independent group software project developed
-                          for educational, portfolio, and testing purposes, maintained by <strong>Nawaz Khan</strong> (GitHub:{' '}
+                          for educational, portfolio, and testing purposes, maintained by the <strong>Developer</strong> (GitHub:{' '}
                           <a href="https://github.com/Nawaz-khan-droid" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
                             https://github.com/Nawaz-khan-droid
                           </a>
-                          , Contact: <strong>nawazkhanwork@gmail.com</strong>), based in <strong>Maharashtra, India</strong>. It is not
-                          operated by a registered company or commercial enterprise.
+                          , Contact: <strong>nawazkhanwork@gmail.com</strong>). It is not operated by a registered company or commercial enterprise.
                         </p>
                         <p>
                           <strong>2. Provided &quot;AS IS&quot; Without Warranties:</strong> This platform is provided strictly on an &quot;AS IS&quot; and
@@ -212,7 +211,7 @@ export default function LegalTermsPage() {
                         </li>
                         <li>
                           <strong>User Responsibility &amp; Indemnification:</strong> You are solely responsible for all data transmitted through your
-                          account and devices. You agree to indemnify and hold harmless <strong>Nawaz Khan</strong> from any legal claims, liabilities,
+                          account and devices. You agree to indemnify and hold harmless the <strong>Developer</strong> and contributors from any legal claims, liabilities,
                           or damages resulting from your misuse of the platform or violation of applicable laws.
                         </li>
                       </ol>
@@ -222,7 +221,7 @@ export default function LegalTermsPage() {
 
                     <Section id="scope" title="1. Purpose, Live Demo & Eligibility">
                       <p>
-                        You must be at least <strong>18 years old</strong> to create an account. Pre-loaded demo accounts allow visitors and
+                        You must be at least <strong>18 years old</strong> to create an account. Demo accounts allow visitors and
                         recruiters to explore FleetVane workflows cleanly in one click, while real public signups require explicit acceptance of these Terms
                         and Disclaimer (logged with a UTC consent timestamp). Administrator credentials are private to deployment configuration and never
                         exposed for public demo use.
@@ -243,7 +242,7 @@ export default function LegalTermsPage() {
 
                     <Section id="liability" title="3. Limitation of Liability">
                       <p className="font-medium text-slate-800 dark:text-slate-200">
-                        TO THE MAXIMUM EXTENT PERMITTED UNDER INDIAN LAW, NAWAZ KHAN AND CONTRIBUTORS HOLD NO LIABILITY FOR ANY DIRECT,
+                        TO THE MAXIMUM EXTENT PERMITTED UNDER INDIAN LAW, DEVELOPER AND CONTRIBUTORS HOLD NO LIABILITY FOR ANY DIRECT,
                         INDIRECT, INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES ARISING FROM USE OR DOWNTIME OF THIS PROJECT.
                       </p>
                     </Section>
@@ -261,7 +260,7 @@ export default function LegalTermsPage() {
 
                     <Section id="contact" title="5. Contact">
                       <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-5 space-y-2">
-                        <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan — Maharashtra, India</p>
+                        <p className="font-medium text-slate-800 dark:text-slate-200">Nawaz Khan (Developer Contact)</p>
                         <p className="text-xs text-slate-500">GitHub: https://github.com/Nawaz-khan-droid</p>
                         <div className="flex items-center gap-2 text-sm">
                           <Mail className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -288,8 +287,8 @@ export default function LegalTermsPage() {
 
       <footer className="mt-auto border-t bg-slate-900 text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-slate-500">FleetVane &middot; Independent Group Project (Nawaz Khan)</p>
-          <p className="text-xs text-slate-600">Maharashtra, India &middot; nawazkhanwork@gmail.com</p>
+          <p className="text-sm text-slate-500">FleetVane &middot; Independent Group Project</p>
+          <p className="text-xs text-slate-600">nawazkhanwork@gmail.com</p>
         </div>
       </footer>
     </div>

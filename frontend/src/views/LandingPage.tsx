@@ -17,7 +17,6 @@ import {
   ArrowRight,
   Menu,
   X,
-  Quote,
 } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
@@ -53,32 +52,11 @@ const vehicles = [
   { img: '/vehicle-hauler.png', name: t.landing.vehicle3Name, desc: t.landing.vehicle3Desc, accent: 'border-b-4 border-b-slate-500' },
 ];
 
-const stats = [
-  { value: '12,500+', label: t.landing.statsLabel.vehicles },
-  { value: '2.8M+', label: t.landing.statsLabel.deliveries },
-  { value: '850+', label: t.landing.statsLabel.clients },
-  { value: '99.97%', label: t.landing.statsLabel.uptime },
-];
-
-const testimonials = [
-  {
-    name: 'Rahul Mehta',
-    role: 'Operations Head, QuickDel Logistics',
-    text: 'FleetVane cut our delivery times by 35% in the first month. The real-time tracking alone saved us countless support calls.',
-    avatar: 'RM',
-  },
-  {
-    name: 'Sneha Kapoor',
-    role: 'Fleet Manager, TransIndia Corp',
-    text: 'The driver management and route intelligence features are game-changers. We reduced fuel costs by 22% since switching.',
-    avatar: 'SK',
-  },
-  {
-    name: 'Arjun Desai',
-    role: 'CTO, ExpressFreight',
-    text: 'We evaluated 6 fleet platforms. FleetVane won on UX, API flexibility, and fast onboarding.',
-    avatar: 'AD',
-  },
+const techStackPillars = [
+  'OSRM Routing',
+  'Traccar Telemetry',
+  'Interactive Maps',
+  'Cloud PostgreSQL',
 ];
 
 const footerColumns = [
@@ -162,7 +140,7 @@ export default function LandingPage() {
 
   const openContactSales = useCallback(() => {
     const subject = encodeURIComponent('FleetVane Project Inquiry');
-    const body = encodeURIComponent('Hi Nawaz,\n\nI would like to reach out regarding the FleetVane project.\n\nThank you!');
+    const body = encodeURIComponent('Hello,\n\nI would like to reach out regarding the FleetVane project.\n\nThank you!');
     window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=nawazkhanwork@gmail.com&su=${subject}&body=${body}`, '_blank');
   }, []);
 
@@ -269,28 +247,29 @@ export default function LandingPage() {
                   <ArrowRight className="w-5 h-5" />
                 </Button>
                 <Button size="lg" variant="outline" onClick={() => setDemoOpen(true)} className="border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold px-7 py-6 text-base rounded-xl shadow-sm">
-                  Try Live Demo (Pre-loaded Fleet)
+                  Try Live Demo
                 </Button>
               </motion.div>
             </motion.div>
 
-            {/* Hero Stats */}
+            {/* Trust / Tech Strip */}
             <motion.div
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true, amount: 0.3 }}
-              variants={stagger}
-              className="flex flex-wrap justify-center gap-4 sm:gap-8 mt-20"
+              variants={fadeUp}
+              className="mt-16 flex flex-wrap justify-center items-center gap-3 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300"
             >
-              {stats.map((s) => (
-                <motion.div
-                  key={s.label}
-                  variants={fadeUp}
-                  className="px-6 py-4 flex flex-col items-center"
-                >
-                  <div className="text-3xl md:text-4xl font-serif font-extrabold text-slate-900 dark:text-white">{s.value}</div>
-                  <div className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-1 uppercase tracking-wider">{s.label}</div>
-                </motion.div>
+              <span className="uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">Powered by</span>
+              {techStackPillars.map((item, idx) => (
+                <span key={item} className="inline-flex items-center gap-3">
+                  <span className="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+                    {item}
+                  </span>
+                  {idx < techStackPillars.length - 1 && (
+                    <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">&bull;</span>
+                  )}
+                </span>
               ))}
             </motion.div>
           </div>
@@ -365,54 +344,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Testimonials Section */}
-        <section className="py-24 md:py-32 bg-white dark:bg-[#0F172A] border-y border-slate-200 dark:border-slate-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.2 }}
-              variants={stagger}
-              className="mb-16 space-y-6 max-w-2xl"
-            >
-              <motion.h2 variants={fadeUp} className="text-3xl md:text-5xl font-serif font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
-                Trusted by Industry Leaders
-              </motion.h2>
-            </motion.div>
-
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.1 }}
-              variants={stagger}
-              className="grid grid-cols-1 md:grid-cols-3 gap-8"
-            >
-              {testimonials.map((t_item) => (
-                <motion.div key={t_item.name} variants={fadeUp}>
-                  <div className="h-full bg-[#F8FAFC] dark:bg-[#020617] rounded-xl border border-slate-200 dark:border-slate-800 p-8 shadow-sm flex flex-col justify-between">
-                    <div>
-                      <Quote className="w-8 h-8 text-blue-600 mb-6 opacity-80" />
-                      <p className="text-slate-900 dark:text-slate-100 font-serif text-lg leading-relaxed mb-8">
-                        "{t_item.text}"
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 font-bold flex items-center justify-center font-sans shadow-sm border border-blue-200 dark:border-blue-800">
-                        {t_item.avatar}
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-slate-900 dark:text-white">{t_item.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{t_item.role}</p>
-                      </div>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </motion.div>
-          </div>
-        </section>
-
-        {/* Deep Navy CTA Section */}
+        {/* CTA Section */}
         <section id="contact" className="py-24 md:py-32 bg-[#0F172A] text-white">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
             <h2 className="text-4xl md:text-5xl font-serif font-extrabold tracking-tight">
@@ -469,7 +401,7 @@ export default function LandingPage() {
           </div>
 
           <div className="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500 dark:text-slate-500">
-            <div>FleetVane &middot; Independent Group Educational Project (Nawaz Khan, Maharashtra, India)</div>
+            <div>FleetVane &middot; Independent Group Software Project (Educational &amp; Testing Only)</div>
             <div className="flex items-center gap-8">
               <button type="button" onClick={() => navigate('/privacy')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Privacy Policy</button>
               <button type="button" onClick={() => navigate('/terms')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms &amp; Disclaimer</button>

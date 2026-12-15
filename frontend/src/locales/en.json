@@ -24,7 +24,7 @@
     "heroSubtitle": "FleetVane empowers logistics teams with real-time visibility, intelligent route optimization, and seamless coordination across your entire fleet operation.",
     "heroCta": "Get Started Free",
     "heroSecondaryCta": "Watch Demo",
-    "trustedBy": "Trusted by leading logistics companies across India",
+    "trustedBy": "Powered by OSRM Routing • Traccar Telemetry • Interactive Maps • Cloud PostgreSQL",
     "statsLabel": {
       "vehicles": "Vehicles Tracked",
       "deliveries": "Deliveries Completed",
@@ -53,10 +53,10 @@
     "vehicle2Desc": "Perfect for intercity freight and regional distribution networks.",
     "vehicle3Name": "Heavy-Duty Hauler",
     "vehicle3Desc": "Built for long-haul transportation and heavy cargo operations.",
-    "ctaTitle": "Ready to Transform Your Fleet Operations?",
-    "ctaSubtitle": "Join hundreds of logistics companies already streamlining their operations with FleetVane.",
-    "ctaCta": "Start Your Free Trial",
-    "ctaContact": "Contact Sales"
+    "ctaTitle": "Ready to Explore FleetVane?",
+    "ctaSubtitle": "Powered by OSRM Routing • Traccar Telemetry • Interactive Maps • Cloud PostgreSQL",
+    "ctaCta": "Get Started Free",
+    "ctaContact": "Contact Developer"
   },
 
   "auth": {
