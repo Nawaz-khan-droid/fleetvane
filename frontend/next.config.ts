@@ -13,6 +13,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: false,
+  // Type-checking runs via `npm run typecheck` (exceeds 384 MB V8 heap in constrained Render builds)
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   experimental: {
     agentUpgrade: "security",
   },

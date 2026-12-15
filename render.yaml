@@ -36,7 +36,7 @@ services:
     rootDir: frontend
     plan: free
     buildCommand: npm ci && NODE_OPTIONS=--max-old-space-size=384 npm run build
-    startCommand: HOSTNAME=0.0.0.0 node .next/standalone/server.js
+    startCommand: HOSTNAME=0.0.0.0 NODE_OPTIONS=--max-old-space-size=320 node .next/standalone/server.js
     healthCheckPath: /login
     envVars:
       - key: SPRING_BOOT_URL
