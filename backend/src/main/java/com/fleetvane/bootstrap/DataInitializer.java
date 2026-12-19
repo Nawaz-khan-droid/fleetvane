@@ -6,12 +6,16 @@ import com.fleetvane.driver.entity.DriverProfile;
 import com.fleetvane.driver.repository.DriverProfileRepository;
 import com.fleetvane.fleet.entity.Vehicle;
 import com.fleetvane.fleet.repository.VehicleRepository;
+import com.fleetvane.routing.service.OsrmRoutingService;
 import com.fleetvane.shipment.entity.Shipment;
 import com.fleetvane.shipment.repository.ShipmentRepository;
 import com.fleetvane.shared.entity.Company;
 import com.fleetvane.shared.repository.CompanyRepository;
+import com.fleetvane.tracking.entity.GpsDevice;
+import com.fleetvane.tracking.repository.GpsDeviceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
@@ -40,6 +44,20 @@ public class DataInitializer implements CommandLineRunner {
     private final String managerPassword;
     private final String clientEmail;
     private final String clientPassword;
+
+    @Autowired(required = false)
+    private OsrmRoutingService osrmRoutingService;
+
+    @Autowired(required = false)
+    private GpsDeviceRepository gpsDeviceRepository;
+
+    private static final List<double[]> LEGACY_OFFROAD_SEED_COORDS = List.of(
+            new double[]{19.0520, 72.9150},
+            new double[]{19.0450, 72.8550},
+            new double[]{19.2410, 73.0100},
+            new double[]{18.9680, 73.0400},
+            new double[]{19.1120, 72.8750}
+    );
 
     public DataInitializer(UserRepository userRepository,
                            VehicleRepository vehicleRepository,
@@ -71,6 +89,7 @@ public class DataInitializer implements CommandLineRunner {
         seedVehicles(transportCompany.getId());
         seedDrivers();
         seedShipments(transportCompany.getId());
+        alignDemoVehiclesToRoads(transportCompany.getId());
         synchronizeActiveAssignments(transportCompany.getId());
         log.info("=================================================================");
         log.info("FleetVane Pre-Seeded Demo Accounts Ready (isDemo = true):");
@@ -120,12 +139,12 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedVehicles(Long transportId) {
-        // Ensure 5 demo vehicles exist with accurate MMR locations along their active consignment corridors
-        createOrUpdateVehicle("MH-01-AB-1234", "TRUCK", "Tata Prima", 15000.0, 30.0, "DIESEL", "IN_USE", 19.0520, 72.9150, 45.0, 1L, transportId);
-        createOrUpdateVehicle("MH-02-CD-5678", "VAN", "Tata Ace EV", 2000.0, 8.0, "ELECTRIC", "IN_USE", 19.0450, 72.8550, 90.0, 3L, transportId);
-        createOrUpdateVehicle("MH-04-EF-9012", "TRUCK", "Ashok Leyland", 20000.0, 40.0, "DIESEL", "IN_USE", 19.2410, 73.0100, 180.0, 2L, transportId);
-        createOrUpdateVehicle("MH-46-GH-3456", "VAN", "Eicher Pro", 3500.0, 12.0, "DIESEL", "IN_USE", 18.9680, 73.0400, 270.0, 5L, transportId);
-        createOrUpdateVehicle("MH-12-IJ-7890", "TRUCK", "Mahindra Bolero Maxi Truck", 1500.0, 6.0, "DIESEL", "IN_USE", 19.1120, 72.8750, 135.0, 6L, transportId);
+        // Ensure 5 demo vehicles exist with on-road MMR arterial coordinates along their active consignment corridors
+        createOrUpdateVehicle("MH-01-AB-1234", "TRUCK", "Tata Prima", 15000.0, 30.0, "DIESEL", "IN_USE", 19.0628, 72.9685, 78.0, 1L, transportId);
+        createOrUpdateVehicle("MH-02-CD-5678", "VAN", "Tata Ace EV", 2000.0, 8.0, "ELECTRIC", "IN_USE", 19.0405, 72.8412, 185.0, 3L, transportId);
+        createOrUpdateVehicle("MH-04-EF-9012", "TRUCK", "Ashok Leyland", 20000.0, 40.0, "DIESEL", "IN_USE", 19.2422, 73.0085, 215.0, 2L, transportId);
+        createOrUpdateVehicle("MH-46-GH-3456", "VAN", "Eicher Pro", 3500.0, 12.0, "DIESEL", "IN_USE", 18.9776, 73.0378, 82.0, 5L, transportId);
+        createOrUpdateVehicle("MH-12-IJ-7890", "TRUCK", "Mahindra Bolero Maxi Truck", 1500.0, 6.0, "DIESEL", "IN_USE", 19.1279, 72.8744, 98.0, 6L, transportId);
     }
 
     private void createOrUpdateVehicle(String plate, String type, String model, Double capacity, Double volume,
@@ -135,7 +154,6 @@ public class DataInitializer implements CommandLineRunner {
                 .findFirst()
                 .orElse(null);
 
-        boolean isNew = (v == null);
         if (v == null) {
             v = new Vehicle();
             v.setPlateNumber(plate);
@@ -143,9 +161,13 @@ public class DataInitializer implements CommandLineRunner {
             v.setLng(lng);
             v.setHeading(heading);
         } else {
-            if (v.getLat() == null) v.setLat(lat);
-            if (v.getLng() == null) v.setLng(lng);
-            if (v.getHeading() == null) v.setHeading(heading);
+            if (v.getLat() == null || v.getLng() == null || isLegacyOffRoadSeedCoord(v.getLat(), v.getLng())) {
+                v.setLat(lat);
+                v.setLng(lng);
+                v.setHeading(heading);
+            } else if (v.getHeading() == null) {
+                v.setHeading(heading);
+            }
         }
         v.setType(type);
         v.setModel(model);
@@ -275,6 +297,83 @@ public class DataInitializer implements CommandLineRunner {
         if (!hasDelivered) {
             saveShipment(clientId, "DELIVERED", "Colaba Cargo Depot", 18.9067, 72.8147, "Worli Seaface Business Hub", 19.0166, 72.8166, 320.0, 50, 40, 30, v1, d1, transportId, "Express Documents");
         }
+    }
+
+    private boolean isLegacyOffRoadSeedCoord(double lat, double lng) {
+        for (double[] legacy : LEGACY_OFFROAD_SEED_COORDS) {
+            if (Math.abs(lat - legacy[0]) < 1e-4 && Math.abs(lng - legacy[1]) < 1e-4) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasRealLinkedDevice(Vehicle vehicle) {
+        if (gpsDeviceRepository == null || vehicle.getId() == null) {
+            return false;
+        }
+        for (DriverProfile dp : driverProfileRepository.findAll()) {
+            if (vehicle.getId().equals(dp.getVehicleId()) && dp.getUserId() != null) {
+                GpsDevice device = gpsDeviceRepository.findByDriverId(dp.getUserId()).orElse(null);
+                if (device != null && device.getGpsDeviceIdentifier() != null && !device.getGpsDeviceIdentifier().isBlank()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Snaps demo vehicles (when not actively tracked by a real Traccar device) onto an actual
+     * OSRM road polyline vertex of their active IN_TRANSIT consignment so they render on-road.
+     */
+    private void alignDemoVehiclesToRoads(Long transportId) {
+        if (osrmRoutingService == null) {
+            return;
+        }
+        List<Vehicle> demoVehicles = vehicleRepository.findAll().stream()
+                .filter(v -> transportId.equals(v.getCompanyId()) && v.getPlateNumber() != null && v.getPlateNumber().startsWith("MH-"))
+                .toList();
+        for (Vehicle vehicle : demoVehicles) {
+            if (hasRealLinkedDevice(vehicle)) {
+                continue;
+            }
+            List<Shipment> active = shipmentRepository.findByVehicleIdAndStatusIn(vehicle.getId(), List.of("IN_TRANSIT", "DISPATCHED", "ASSIGNED"));
+            if (active.isEmpty()) {
+                continue;
+            }
+            Shipment s = active.get(0);
+            if (s.getPickupLatitude() == null || s.getPickupLongitude() == null
+                    || s.getDeliveryLatitude() == null || s.getDeliveryLongitude() == null) {
+                continue;
+            }
+            try {
+                OsrmRoutingService.RouteResult route = osrmRoutingService.getRoute(List.of(
+                        new double[]{s.getPickupLatitude(), s.getPickupLongitude()},
+                        new double[]{s.getDeliveryLatitude(), s.getDeliveryLongitude()}
+                ));
+                if (route != null && route.geometry() != null && route.geometry().size() > 2) {
+                    List<double[]> pts = route.geometry();
+                    int midIdx = Math.max(1, pts.size() / 2);
+                    double[] prev = pts.get(midIdx - 1);
+                    double[] curr = pts.get(midIdx);
+                    vehicle.setLat(curr[0]);
+                    vehicle.setLng(curr[1]);
+                    vehicle.setHeading(computeBearing(prev[0], prev[1], curr[0], curr[1]));
+                    vehicleRepository.save(vehicle);
+                }
+            } catch (Exception ex) {
+                log.debug("Could not snap demo vehicle {} to OSRM road at startup: {}", vehicle.getPlateNumber(), ex.getMessage());
+            }
+        }
+    }
+
+    private double computeBearing(double lat1, double lng1, double lat2, double lng2) {
+        double dLng = Math.toRadians(lng2 - lng1);
+        double y = Math.sin(dLng) * Math.cos(Math.toRadians(lat2));
+        double x = Math.cos(Math.toRadians(lat1)) * Math.sin(Math.toRadians(lat2))
+                - Math.sin(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.cos(dLng);
+        return (Math.toDegrees(Math.atan2(y, x)) + 360.0) % 360.0;
     }
 
     private void synchronizeActiveAssignments(Long transportId) {

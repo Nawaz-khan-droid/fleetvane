@@ -95,11 +95,12 @@ export default function DriverLayout({ children, title }: DriverLayoutProps) {
           </div>
         </header>
 
-        <main className="flex-1 bg-slate-50 dark:bg-slate-950 overflow-auto pb-16 lg:pb-0 px-4 py-6">
+        <main className="flex-1 bg-slate-50 dark:bg-slate-950 overflow-y-auto overflow-x-hidden pb-16 lg:pb-0 px-4 py-6">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
+            className="w-full min-w-0"
           >
             {children}
           </motion.div>

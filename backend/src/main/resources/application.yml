@@ -59,7 +59,7 @@ fleetvane:
   # Demo simulation is isolated from real customer fleets.
   simulation:
     demo-company-id: ${SIMULATION_DEMO_COMPANY_ID:1}
-    demo-distance-per-tick-km: ${SIMULATION_DEMO_DISTANCE_PER_TICK_KM:1.0}
+    demo-distance-per-tick-km: ${SIMULATION_DEMO_DISTANCE_PER_TICK_KM:0.35}
 
   ratelimit:
     enabled: ${AUTH_RATE_LIMIT_ENABLED:true}

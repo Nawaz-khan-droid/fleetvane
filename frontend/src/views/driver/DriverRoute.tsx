@@ -2,10 +2,11 @@
 import { Camera, PenTool, CheckCircle, X } from 'lucide-react';
 import SignatureCanvas from 'react-signature-canvas';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
   MapPin,
+  Navigation,
   Play,
   Square,
 } from 'lucide-react';
@@ -29,7 +30,7 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return R * c;
 }
 
-import { loadGoogleMaps, getLeafletTileUrl, getLeafletAttribution } from '@/lib/maps';
+import { loadGoogleMaps, isGoogleMapsKeyConfigured, getLeafletTileUrl, getLeafletAttribution } from '@/lib/maps';
 import { fetchRouteWithTraffic } from '@/lib/directions';
 import { renderGoogleCorridor, renderLeafletCorridor } from '@/lib/mapCorridor';
 import { useRouter } from '@/context/RouterContext';
@@ -93,9 +94,20 @@ const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () 
     }
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose, submitting]);
+
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl my-auto">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget && !submitting) onClose(); }}
+      className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+    >
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl my-auto">
         <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
           <h2 className="text-xl font-bold font-fraunces text-slate-900 dark:text-white">Proof of Delivery</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
@@ -231,9 +243,20 @@ const PodModal = ({ shipment, onClose, onSubmit }: { shipment: any, onClose: () 
 const QrScannerModal = ({ shipment, onClose, onSuccess }: { shipment: any, onClose: () => void, onSuccess: (qrToken: string) => void }) => {
   const [inputValue, setInputValue] = useState(shipment.qrToken || ''); // Auto-fill for demo
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl p-6 my-auto">
+    <div
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+    >
+      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-2xl p-6 my-auto">
         <h2 className="text-xl font-bold font-fraunces text-slate-900 dark:text-white mb-4">Scan QR Code</h2>
         <p className="text-sm text-slate-500 mb-6">
           For this demo, the client's QR code token is pre-filled below. Click Confirm to verify pickup.
@@ -277,6 +300,10 @@ export default function DriverRoute() {
   const mapRef = useRef<any>(null);
   const routePolylineRef = useRef<any>(null);
   const driverMarkerRef = useRef<any>(null);
+  const googleMarkersRef = useRef<any[]>([]);
+  const setMapContainerRef = useCallback((el: HTMLDivElement | null) => {
+    setMapReady(Boolean(el));
+  }, []);
 
   const handlePodSubmit = async (podData: any) => {
     if (!shipment) return;
@@ -420,7 +447,11 @@ export default function DriverRoute() {
             updatedVehicle.lng != null &&
             !(updatedVehicle.lat === 0 && updatedVehicle.lng === 0)
           ) {
-            driverMarkerRef.current.setLatLng([updatedVehicle.lat, updatedVehicle.lng]);
+            if (typeof driverMarkerRef.current.setLatLng === 'function') {
+              driverMarkerRef.current.setLatLng([updatedVehicle.lat, updatedVehicle.lng]);
+            } else if (typeof driverMarkerRef.current.setPosition === 'function') {
+              driverMarkerRef.current.setPosition({ lat: updatedVehicle.lat, lng: updatedVehicle.lng });
+            }
           }
         }
       } catch {
@@ -584,11 +615,14 @@ export default function DriverRoute() {
         currentProviderRef.current = 'leaflet';
       })();
     } else {
+      if (!isGoogleMapsKeyConfigured()) {
+        toast.error('Google Maps API key is not configured.');
+        return;
+      }
+
       (async () => {
         try {
           await loadGoogleMaps();
-          const { AdvancedMarkerElement } =
-            (await window.google.maps.importLibrary('marker')) as google.maps.MarkerLibrary;
           if (isCancelled) return;
 
           const mapEl = document.getElementById('driver-route-map');
@@ -602,14 +636,71 @@ export default function DriverRoute() {
               lat: (originCoords[0] + destCoords[0]) / 2,
               lng: (originCoords[1] + destCoords[1]) / 2,
             },
-            zoom: 6,
-            mapId: 'DEMO_MAP_ID',
+            zoom: 12,
+            minZoom: 3,
+            restriction: {
+              latLngBounds: { north: 85, south: -85, west: -180, east: 180 },
+              strictBounds: true,
+            },
             disableDefaultUI: true,
             zoomControl: true,
           });
+          mapRef.current = mapInstance;
 
-          new AdvancedMarkerElement({ map: mapInstance, position: originLatLng, title: shipment.originAddress });
-          new AdvancedMarkerElement({ map: mapInstance, position: destLatLng, title: shipment.destinationAddress });
+          const pickupMarker = new window.google.maps.Marker({
+            map: mapInstance,
+            position: originLatLng,
+            title: `${t.driver.origin}: ${shipment.originAddress}`,
+            icon: {
+              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+                  <circle cx="14" cy="14" r="12" fill="#10b981" stroke="#ffffff" stroke-width="2.5"/>
+                  <text x="14" y="18" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">A</text>
+                </svg>
+              `),
+              scaledSize: new window.google.maps.Size(28, 28),
+              anchor: new window.google.maps.Point(14, 14),
+            },
+          });
+
+          const destMarker = new window.google.maps.Marker({
+            map: mapInstance,
+            position: destLatLng,
+            title: `${t.driver.destination}: ${shipment.destinationAddress}`,
+            icon: {
+              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+                  <circle cx="14" cy="14" r="12" fill="#ef4444" stroke="#ffffff" stroke-width="2.5"/>
+                  <text x="14" y="18" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">B</text>
+                </svg>
+              `),
+              scaledSize: new window.google.maps.Size(28, 28),
+              anchor: new window.google.maps.Point(14, 14),
+            },
+          });
+
+          googleMarkersRef.current = [pickupMarker, destMarker];
+
+          if (vehicle?.lat != null && vehicle?.lng != null && !(vehicle.lat === 0 && vehicle.lng === 0)) {
+            const vMarker = new window.google.maps.Marker({
+              map: mapInstance,
+              position: { lat: vehicle.lat, lng: vehicle.lng },
+              title: vehicle.plateNumber || 'Assigned Vehicle',
+              zIndex: 100,
+              icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                  <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+                    <circle cx="18" cy="18" r="15" fill="#2563eb" stroke="#ffffff" stroke-width="3"/>
+                    <text x="18" y="23" font-size="15" text-anchor="middle" fill="#ffffff">🚚</text>
+                  </svg>
+                `),
+                scaledSize: new window.google.maps.Size(36, 36),
+                anchor: new window.google.maps.Point(18, 18),
+              },
+            });
+            driverMarkerRef.current = vMarker;
+            googleMarkersRef.current.push(vMarker);
+          }
 
           const corridor = await fetchRouteWithTraffic(originCoords, destCoords, false);
           const roadPoints = corridor.coordinates;
@@ -624,11 +715,19 @@ export default function DriverRoute() {
             corridor.trafficIntervals
           );
 
-          const bounds = new google.maps.LatLngBounds();
+          const bounds = new window.google.maps.LatLngBounds();
           roadPoints.forEach(([lat, lng]) => bounds.extend({ lat, lng }));
           bounds.extend(originLatLng);
           bounds.extend(destLatLng);
-          mapInstance.fitBounds(bounds, 50);
+          if (vehicle?.lat != null && vehicle?.lng != null && !(vehicle.lat === 0 && vehicle.lng === 0)) {
+            bounds.extend({ lat: vehicle.lat, lng: vehicle.lng });
+          }
+
+          window.requestAnimationFrame(() => {
+            if (isCancelled) return;
+            window.google.maps.event.trigger(mapInstance, 'resize');
+            mapInstance.fitBounds(bounds, { top: 64, right: 32, bottom: 32, left: 32 });
+          });
 
           currentProviderRef.current = 'google';
         } catch (err: any) {
@@ -650,9 +749,14 @@ export default function DriverRoute() {
         tileLayerRef.current?.remove();
         tileLayerRef.current = null;
         mapInstance?.remove();
-      } else if (Array.isArray(routePolylineRef.current)) {
-        routePolylineRef.current.forEach((p: any) => p?.setMap?.(null));
-        routePolylineRef.current = null;
+      } else {
+        if (Array.isArray(routePolylineRef.current)) {
+          routePolylineRef.current.forEach((p: any) => p?.setMap?.(null));
+          routePolylineRef.current = null;
+        }
+        googleMarkersRef.current.forEach((m: any) => m?.setMap?.(null));
+        googleMarkersRef.current = [];
+        driverMarkerRef.current = null;
       }
       mapRef.current = null;
       currentProviderRef.current = null;
@@ -708,59 +812,82 @@ export default function DriverRoute() {
     }
   };
 
+  // ── Active stop for Google Maps turn-by-turn handoff ─────
+  const isActiveTrip =
+    !!shipment &&
+    !['DELIVERED', 'CANCELLED'].includes(shipment.status);
+  const pickupLat = shipment?.pickupLatitude ?? shipment?.originLat ?? null;
+  const pickupLng = shipment?.pickupLongitude ?? shipment?.originLng ?? null;
+  const destLat = shipment?.deliveryLatitude ?? shipment?.destinationLat ?? null;
+  const destLng = shipment?.deliveryLongitude ?? shipment?.destinationLng ?? null;
+  const isHeadingToPickup =
+    !!shipment && ['ASSIGNED', 'EN_ROUTE_TO_PICKUP', 'AT_PICKUP'].includes(shipment.status);
+  const activeStopCoords = isHeadingToPickup
+    ? pickupLat != null && pickupLng != null
+      ? { lat: pickupLat, lng: pickupLng }
+      : null
+    : destLat != null && destLng != null
+      ? { lat: destLat, lng: destLng }
+      : null;
+
   // ── Loading state ──────────────────────────────────────
   if (loading) {
     return (
-      <div className="h-[calc(100vh-7.5rem)] lg:h-[calc(100vh-3.5rem)] relative -mx-4 -mt-6 -mb-6 p-4">
+      <div className="h-[calc(100dvh-7.5rem)] lg:h-[calc(100dvh-3.5rem)] relative -mx-4 -mt-6 -mb-6 p-4">
         <Skeleton className="w-full h-full rounded-2xl" />
       </div>
     );
   }
 
   return (
-    <div className="h-[calc(100vh-7.5rem)] lg:h-[calc(100vh-3.5rem)] relative flex flex-col -mx-4 -mt-6 -mb-6 overflow-hidden">
+    <div className="h-[calc(100dvh-7.5rem)] lg:h-[calc(100dvh-3.5rem)] relative flex flex-col -mx-4 -mt-6 -mb-6 overflow-hidden">
       
-      {/* Floating status chip */}
-      {isSimulating && (
-        <motion.div
-          initial={{ opacity: 0, y: -20, x: '-50%' }}
-          animate={{ opacity: 1, y: 0, x: '-50%' }}
-          className="absolute top-4 left-1/2 bg-emerald-600 text-white text-sm font-semibold px-4 py-1.5 rounded-full flex items-center gap-2 shadow-lg z-[1001]"
-        >
-          <div className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
-          Trip Active
-        </motion.div>
-      )}
+      {/* Top Floating Controls Bar (non-overlapping on mobile) */}
+      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none z-[1001]">
+        <div>
+          {isSimulating && (
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="pointer-events-auto bg-emerald-600 text-white text-xs sm:text-sm font-semibold px-3 sm:px-4 py-1.5 rounded-full inline-flex items-center gap-2 shadow-lg whitespace-nowrap"
+            >
+              <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
+              Trip Active
+            </motion.div>
+          )}
+        </div>
 
-      {/* Map Provider Toggle */}
-      <div className="absolute top-4 right-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-md p-1 flex gap-1 z-[1001]">
-        <button
-          onClick={() => setMapProvider('leaflet')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-            mapProvider === 'leaflet' 
-              ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' 
-              : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-          }`}
-        >
-          Leaflet
-        </button>
-        <button
-          onClick={() => setMapProvider('google')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-            mapProvider === 'google' 
-              ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' 
-              : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-          }`}
-        >
-          Google Maps
-        </button>
+        {/* Map Provider Toggle */}
+        <div className="pointer-events-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-md p-1 flex gap-1 shrink-0">
+          <button
+            onClick={() => setMapProvider('leaflet')}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+              mapProvider === 'leaflet' 
+                ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' 
+                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }`}
+          >
+            Leaflet
+          </button>
+          <button
+            onClick={() => setMapProvider('google')}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+              mapProvider === 'google' 
+                ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' 
+                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }`}
+          >
+            Google Maps
+          </button>
+        </div>
       </div>
 
       {/* Map Container */}
       <div className="flex-1 w-full bg-slate-100 dark:bg-slate-800 relative z-0">
         {shipment && (shipment.pickupLatitude ?? shipment.originLat) != null && (shipment.deliveryLatitude ?? shipment.destinationLat) != null ? (
           <div
-            ref={() => setMapReady(true)}
+            key={mapProvider}
+            ref={setMapContainerRef}
             id="driver-route-map"
             className="w-full h-full"
           />
@@ -837,12 +964,24 @@ export default function DriverRoute() {
               </button>
             )}
 
+            {isActiveTrip && activeStopCoords && (
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${activeStopCoords.lat},${activeStopCoords.lng}&travelmode=driving`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full mt-3 py-3.5 px-4 rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-colors"
+              >
+                <Navigation className="w-5 h-5 shrink-0" />
+                Navigate in Google Maps
+              </a>
+            )}
+
             {shipment.status === 'EN_ROUTE_TO_PICKUP' && (
               <button
                 onClick={() => setIsQrModalOpen(true)}
                 className="w-full mt-3 py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 shadow-lg"
               >
-                <Camera className="w-5 h-5 fill-current" />
+                <Camera className="w-5 h-5 shrink-0" />
                 Scan QR at Pickup
               </button>
             )}
@@ -852,7 +991,7 @@ export default function DriverRoute() {
                 onClick={handleCompleteDeliveryClick}
                 className="w-full mt-3 py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 shadow-lg"
               >
-                <CheckCircle className="w-5 h-5 fill-current" />
+                <CheckCircle className="w-5 h-5 shrink-0" />
                 Complete Delivery
               </button>
             )}

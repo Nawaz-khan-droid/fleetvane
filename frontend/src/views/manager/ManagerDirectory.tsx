@@ -43,8 +43,8 @@ export default function ManagerDirectory() {
           <p className="text-sm text-slate-500">View all registered transport companies and shippers</p>
         </div>
         
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto min-w-0">
+          <div className="relative flex-1 min-w-[180px] sm:w-64">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"

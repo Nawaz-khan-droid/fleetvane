@@ -319,6 +319,10 @@ public class AuthService {
             throw new BusinessException("Admin account cannot be self-deleted.", HttpStatus.FORBIDDEN);
         }
 
+        if (user.isDemo()) {
+            throw new BusinessException("Shared demo accounts cannot be deleted.", HttpStatus.FORBIDDEN);
+        }
+
         Long ownedCompanyId = "MANAGER".equalsIgnoreCase(user.getRole()) ? user.getCompanyId() : null;
 
         refreshTokenRepository.revokeAllByUser(user.getId(), Instant.now());

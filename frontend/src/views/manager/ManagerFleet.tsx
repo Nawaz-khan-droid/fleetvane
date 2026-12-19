@@ -7,7 +7,7 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Truck, AlertCircle, Eye, EyeOff, Navigation, CheckCircle2, User, Phone, Mail, MapPinned, X, Activity, PackageCheck, Route, Loader2, Plus, Building2, MousePointerClick, Fuel, Weight, Boxes } from 'lucide-react';
+import { MapPin, Truck, AlertCircle, Eye, EyeOff, Navigation, CheckCircle2, User, Phone, Mail, MapPinned, X, Activity, PackageCheck, Route, Loader2, Plus, Building2, MousePointerClick, Fuel, Weight, Boxes, ChevronDown, ChevronUp, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { Checkbox } from '@/components/ui/checkbox';
 
@@ -186,14 +186,14 @@ function AddDepotModal({ token, onClose, onSuccess, pickedCoords, onStartMapPick
   };
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md mx-4"
+        className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden"
       >
-        <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <Building2 className="w-5 h-5 text-purple-600" />
@@ -201,11 +201,11 @@ function AddDepotModal({ token, onClose, onSuccess, pickedCoords, onStartMapPick
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">Add a new operational warehouse or home station</p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Depot / HQ Name *</label>
@@ -343,23 +343,23 @@ function AddVehicleModal({ token, onClose, onSuccess }: AddVehicleModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md mx-4"
+        className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden"
       >
-        <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Add New Vehicle</h3>
             <p className="text-xs text-slate-500 mt-0.5">Register a vehicle to the fleet</p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Plate Number *</label>
@@ -483,6 +483,13 @@ export default function ManagerFleet() {
   const [isSimulating, setIsSimulating] = useState(false);
   const [simVehicles, setSimVehicles] = useState<Vehicle[]>([]);
   const [togglingSimulation, setTogglingSimulation] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setControlsOpen(true);
+    }
+  }, []);
 
   const vehiclesQuery = useQuery({
     queryKey: ['vehicles', authState.token],
@@ -1827,7 +1834,7 @@ export default function ManagerFleet() {
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: '-100%', opacity: 0 }}
               transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-              className="pointer-events-auto absolute top-0 left-0 w-80 h-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-2xl border-r border-slate-200/50 dark:border-slate-700/50 flex flex-col"
+              className="pointer-events-auto absolute top-0 left-0 w-[calc(100vw-2rem)] max-w-xs sm:w-80 h-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-2xl border-r border-slate-200/50 dark:border-slate-700/50 flex flex-col"
             >
               <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/50">
                 <h3 className={theme.typography.h5}>Optimize Routes</h3>
@@ -1917,7 +1924,7 @@ export default function ManagerFleet() {
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: '100%', opacity: 0 }}
               transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-              className="pointer-events-auto absolute top-0 right-0 w-80 h-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-2xl border-l border-slate-200/50 dark:border-slate-700/50 overflow-auto"
+              className="pointer-events-auto absolute top-0 right-0 w-[calc(100vw-2rem)] max-w-xs sm:w-80 h-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-2xl border-l border-slate-200/50 dark:border-slate-700/50 overflow-auto"
             >
               <div className="p-5">
                 <div className="flex items-center justify-between mb-4">
@@ -2104,12 +2111,28 @@ export default function ManagerFleet() {
         )}
 
         {/* ── Bottom-Right: Map Controls Panel ── */}
-        <div className={`absolute bottom-48 transition-all duration-300 z-20 ${selectedVehicle ? 'right-[21rem]' : 'right-4'} w-48`}>
+        <div className={`absolute bottom-48 transition-all duration-300 z-20 ${selectedVehicle ? 'hidden md:block right-[21rem]' : 'right-4'} ${controlsOpen ? 'w-52' : 'w-auto'}`}>
           <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-xl shadow-lg border border-slate-200/50 dark:border-slate-700/50 overflow-hidden">
-            <div className="px-3 py-2.5 border-b border-slate-200/50 dark:border-slate-700/50">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 tracking-wide uppercase">Map Controls</p>
-            </div>
-            <div className="p-3 space-y-3">
+            <button
+              type="button"
+              onClick={() => setControlsOpen((prev) => !prev)}
+              aria-expanded={controlsOpen}
+              className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors ${
+                controlsOpen ? 'border-b border-slate-200/50 dark:border-slate-700/50' : ''
+              }`}
+            >
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 tracking-wide uppercase flex items-center gap-1.5 whitespace-nowrap">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                Map Controls
+              </span>
+              {controlsOpen ? (
+                <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+              ) : (
+                <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+              )}
+            </button>
+            {controlsOpen && (
+            <div className="p-3 space-y-3 max-h-[50vh] overflow-y-auto custom-scrollbar">
               <div className="flex items-center justify-between">
                 <Label htmlFor="traffic-toggle-fleet" className="cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                   {trafficView ? <Eye className="w-3.5 h-3.5 text-emerald-600" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -2206,6 +2229,7 @@ export default function ManagerFleet() {
                 </div>
               </div>
             </div>
+            )}
           </div>
         </div>
 
@@ -2234,7 +2258,7 @@ export default function ManagerFleet() {
         <div className="absolute bottom-0 left-0 right-0 z-10">
           <div className="bg-gradient-to-t from-transparent to-transparent pt-8 pb-0">
             <div className="px-4 pb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/80 dark:border-slate-700/80 shadow-md">
                 <span className={theme.liveIndicator.wrapper} title={connected ? 'Polling Spring Boot every 5s' : 'Backend unreachable'}>
                   <span className="relative flex items-center justify-center">
                     {connected && <span className={theme.liveIndicator.pulseRing} />}
@@ -2244,7 +2268,7 @@ export default function ManagerFleet() {
                     {connected ? 'Live' : 'Offline'}
                   </span>
                 </span>
-                <span className="text-slate-500 text-[11px]">•</span>
+                <span className="text-slate-400 dark:text-slate-500 text-[11px]">•</span>
                 <span className="text-slate-900 dark:text-white text-[11px] font-bold">
                   {totalCount} {isSimulating ? 'simulated ' : ''}vehicle{totalCount !== 1 ? 's' : ''} tracked
                 </span>

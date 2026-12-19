@@ -17,7 +17,7 @@ const fadeIn = {
 
 const fadeInStagger = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.08 } },
+  visible: { transition: { staggerChildren: 0.06 } },
 } as const;
 
 interface TOCEntry {
@@ -26,26 +26,31 @@ interface TOCEntry {
 }
 
 const tocEntries: TOCEntry[] = [
-  { id: 'introduction', label: '1. Independent Project Identity' },
-  { id: 'age-requirement', label: '2. Age Requirement (18+)' },
-  { id: 'data-collected', label: '3. Data Actually Collected' },
-  { id: 'personal-information', label: '3.1 Account & Consent Data' },
-  { id: 'location-data', label: '3.2 Traccar GPS Telemetry' },
-  { id: 'tokens', label: '3.3 Auth Tokens & Storage' },
-  { id: 'security', label: '4. Security & Anti-Stalking' },
-  { id: 'subprocessors', label: '5. Third-Party Sub-Processors' },
-  { id: 'data-retention', label: '6. 30-Day Auto-Cleanup' },
-  { id: 'dpdp-rights', label: '7. Danger Zone & DPDP Rights' },
-  { id: 'contact-information', label: '8. Contact' },
+  { id: 'overview', label: '1. Scope & Identity' },
+  { id: 'age-requirement', label: '2. Eligibility (18+)' },
+  { id: 'data-collected', label: '3. Information We Collect' },
+  { id: 'account-data', label: '3.1 Account & Operational Data' },
+  { id: 'location-data', label: '3.2 Location & Telemetry Data' },
+  { id: 'storage-cookies', label: '3.3 Cookies & Browser Storage' },
+  { id: 'purposes', label: '4. How We Use Information' },
+  { id: 'sharing', label: '5. Sharing & Service Providers' },
+  { id: 'transfers', label: '6. International Transfers' },
+  { id: 'security', label: '7. Security & Risk Notice' },
+  { id: 'retention', label: '8. Data Retention & Cleanup' },
+  { id: 'rights', label: '9. Your Privacy Rights' },
+  { id: 'changes', label: '10. Policy Updates' },
+  { id: 'contact-information', label: '11. Contact & Grievance' },
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24">
-      <h2 className={`text-xl font-bold text-slate-900 dark:text-slate-100 mb-3 ${theme.typography.h4}`}>
+      <h2 className={`text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 mb-3 ${theme.typography.h4}`}>
         {title}
       </h2>
-      <div className="text-slate-600 dark:text-slate-400 leading-relaxed space-y-3">{children}</div>
+      <div className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed space-y-3 break-words [overflow-wrap:anywhere]">
+        {children}
+      </div>
     </section>
   );
 }
@@ -53,17 +58,19 @@ function Section({ id, title, children }: { id: string; title: string; children:
 function SubSection({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24 mt-6">
-      <h3 className={`text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2 ${theme.typography.h5}`}>
+      <h3 className={`text-base sm:text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2 ${theme.typography.h5}`}>
         {title}
       </h3>
-      <div className="text-slate-600 dark:text-slate-400 leading-relaxed space-y-2">{children}</div>
+      <div className="text-sm sm:text-[15px] text-slate-600 dark:text-slate-400 leading-relaxed space-y-2 break-words [overflow-wrap:anywhere]">
+        {children}
+      </div>
     </section>
   );
 }
 
 export default function LegalPrivacyPage() {
   const { navigate } = useRouter();
-  const [activeSection, setActiveSection] = useState<string>('introduction');
+  const [activeSection, setActiveSection] = useState<string>('overview');
 
   const handleIntersection = useCallback((entries: IntersectionObserverEntry[]) => {
     for (const entry of entries) {
@@ -85,7 +92,7 @@ export default function LegalPrivacyPage() {
   };
 
   return (
-    <div className={`${theme.layout.pageWrapper} ${theme.darkMode.pageBg}`}>
+    <div className={`${theme.layout.pageWrapper} ${theme.darkMode.pageBg} overflow-x-clip`}>
       <header className="border-b bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg sticky top-0 z-40">
         <div className={theme.layout.container}>
           <div className="flex items-center justify-between h-16">
@@ -112,17 +119,19 @@ export default function LegalPrivacyPage() {
         <div className={theme.layout.container}>
           <motion.div className="py-10 md:py-14" initial="hidden" animate="visible" variants={fadeIn}>
             <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-sm font-medium mb-3">
-              <Calendar className="h-4 w-4" />
-              <span>Last Updated: December 15, 2026 &middot; Non-Commercial Beta</span>
+              <Calendar className="h-4 w-4 shrink-0" />
+              <span>Effective Date: December 19, 2026 &middot; Version 2.0</span>
             </div>
-            <div className="flex items-center gap-4 mb-4">
-              <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-emerald-100 dark:bg-emerald-900/50">
-                <Shield className="h-7 w-7 text-emerald-700 dark:text-emerald-400" />
+            <div className="flex items-start sm:items-center gap-4 mb-2">
+              <div className="flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 shrink-0">
+                <Shield className="h-6 w-6 sm:h-7 sm:w-7 text-emerald-700 dark:text-emerald-400" />
               </div>
-              <div>
-                <h1 className={`${theme.typography.h2} ${theme.darkMode.headingText}`}>Privacy Policy</h1>
+              <div className="min-w-0">
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  Privacy Policy
+                </h1>
                 <p className={`text-slate-500 mt-1 ${theme.typography.caption}`}>
-                  FleetVane — Independent Group Software Project (Educational &amp; Testing Beta)
+                  How FleetVane collects, uses, protects, and deletes personal and location information.
                 </p>
               </div>
             </div>
@@ -143,7 +152,7 @@ export default function LegalPrivacyPage() {
                   </CardHeader>
                   <CardContent className="pt-0">
                     <ScrollArea className="max-h-[calc(100vh-200px)]">
-                      <nav>
+                      <nav aria-label="Privacy Policy Table of Contents">
                         <ul className="space-y-0.5">
                           {tocEntries.map((entry) => (
                             <li key={entry.id}>
@@ -153,7 +162,7 @@ export default function LegalPrivacyPage() {
                                   entry.id === activeSection
                                     ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-medium'
                                     : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                                } ${entry.id.startsWith('3.') ? 'pl-6' : ''}`}
+                                } ${entry.id.startsWith('3.') || ['account-data', 'location-data', 'storage-cookies'].includes(entry.id) ? 'pl-6' : ''}`}
                               >
                                 {entry.label}
                               </button>
@@ -168,137 +177,206 @@ export default function LegalPrivacyPage() {
             </aside>
 
             <motion.div className="flex-1 min-w-0 max-w-3xl" initial="hidden" animate="visible" variants={fadeInStagger}>
-              <Card className="shadow-none border-slate-200 dark:border-slate-700">
-                <CardContent className="pt-6 space-y-8">
-                  <motion.div variants={fadeIn}>
-                    <Section id="introduction" title="1. Independent Project Identity">
+              <Card className="shadow-none border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden">
+                <CardContent className="pt-6 space-y-8 min-w-0">
+                  <motion.div variants={fadeIn} className="min-w-0">
+                    <Section id="overview" title="1. Scope &amp; Platform Identity">
                       <p>
-                        This application is an independent group software project developed for educational, portfolio, and testing
-                        purposes by its developers. It is not operated by a registered company or commercial enterprise.
+                        This Privacy Policy explains how FleetVane (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) handles personal data when you
+                        visit our website, create an account, submit shipments, connect a mobile tracking device, or interact with any FleetVane portal.
+                        FleetVane is an independent, non-commercial software project operated by its developers (Nawaz Khan and Prem Palkar) for
+                        educational, demonstration, and evaluation purposes.
                       </p>
-                      <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4 mt-2 space-y-1.5">
+                      <p>
+                        We do <strong>not</strong> sell, rent, or trade your personal information or location data to advertisers, data brokers, or
+                        third parties. By using FleetVane, you consent to the data practices described in this Privacy Policy and agree to our{' '}
+                        <button
+                          type="button"
+                          onClick={() => navigate('/terms')}
+                          className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline"
+                        >
+                          Terms of Use
+                        </button>.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="age-requirement" title="2. Eligibility (18+ Only)">
+                      <p>
+                        FleetVane is intended strictly for individuals aged <strong>18 years or older</strong>. We do not knowingly collect personal
+                        information from minors. If you believe a minor has provided personal data to FleetVane, please contact us immediately at{' '}
+                        <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline break-all">
+                          nawazkhanwork@gmail.com
+                        </a>{' '}
+                        and we will take prompt steps to delete it.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="data-collected" title="3. Information We Collect">
+                      <p>
+                        We collect only the information you actively provide or authorize a connected device to transmit in order to deliver
+                        FleetVane&apos;s core functionality.
+                      </p>
+
+                      <SubSection id="account-data" title="3.1 Account, Organization &amp; Shipment Information">
+                        <ul className="list-disc list-inside ml-1 space-y-1.5">
+                          <li><strong>Account Details:</strong> Full name, email address, optional phone number, account role, securely hashed password, and records of your acceptance of our Terms and Privacy Policy (including timestamp and version).</li>
+                          <li><strong>Organization &amp; Driver Details:</strong> Organization name, fleet vehicle details (such as plate number, type, and capacity), and driver license numbers where supplied by a fleet manager.</li>
+                          <li><strong>Shipment &amp; Delivery Records:</strong> Pickup and drop-off addresses and coordinates, cargo descriptions, weights, dimensions, incident or delay reports, pickup verification codes, and optional Proof of Delivery photos or recipient signatures.</li>
+                        </ul>
+                        <p className="text-xs text-slate-500 mt-2">
+                          We do not request or collect government identity numbers (such as Aadhaar or PAN), payment card numbers, or bank account details.
+                        </p>
+                      </SubSection>
+
+                      <SubSection id="location-data" title="3.2 Location &amp; Device Telemetry">
+                        <p>
+                          When you choose to share browser geolocation during an active trip or link a mobile device using a compatible GPS client
+                          (such as Traccar Client), the Platform may receive:
+                        </p>
+                        <ul className="list-disc list-inside ml-1 space-y-1.5">
+                          <li>A user-defined device identifier and label;</li>
+                          <li>Geographic coordinates (latitude and longitude);</li>
+                          <li>Estimated speed, heading/bearing, approximate horizontal accuracy, and timestamps.</li>
+                        </ul>
+                        <p>
+                          You are solely responsible for ensuring that you own, or have obtained explicit lawful consent from the owner and operator of,
+                          any device or vehicle that transmits location information to your account.
+                        </p>
+                      </SubSection>
+
+                      <SubSection id="storage-cookies" title="3.3 Essential Cookies &amp; Browser Storage">
+                        <p>
+                          We use essential browser storage and secure, HTTP-only session cookies solely to keep you signed in, remember interface
+                          preferences (such as light or dark mode), and protect your account against unauthorized access. We do not use third-party
+                          advertising trackers or cross-site behavioral profiling cookies.
+                        </p>
+                      </SubSection>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="purposes" title="4. How We Use Information &amp; Legal Basis">
+                      <p>We process personal data based on your consent and to perform the features you request, including to:</p>
+                      <ul className="list-disc list-inside ml-1 space-y-1.5">
+                        <li>Create, authenticate, and manage user accounts, invitations, and role-based access;</li>
+                        <li>Display shipment requests, vehicle assignments, route paths, and periodic location updates to authorized workspace members;</li>
+                        <li>Record Proof of Delivery submissions, incident reports, and service notifications;</li>
+                        <li>Maintain security, prevent abuse, enforce rate limits, and uphold compliance with our Terms of Use;</li>
+                        <li>Respond to support, privacy, or data-erasure requests.</li>
+                      </ul>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="sharing" title="5. Data Sharing &amp; Third-Party Service Providers">
+                      <p>
+                        We share information only with trusted third-party infrastructure providers strictly as needed to operate FleetVane, and
+                        within your authorized workspace (for example, between a shipper and their assigned fleet operator for a given shipment).
+                        Categories of external providers include:
+                      </p>
+                      <ul className="list-disc list-inside ml-1 space-y-1.5">
+                        <li><strong>Cloud Database &amp; Hosting Providers:</strong> To store application records securely and serve the web application.</li>
+                        <li><strong>Mapping &amp; Routing Providers:</strong> Such as Google Maps Platform, MapTiler/OpenStreetMap, and OSRM, which receive route coordinates as needed to display maps and calculate approximate paths.</li>
+                        <li><strong>Email Delivery Providers:</strong> To send optional account activation or invitation messages when enabled.</li>
+                      </ul>
+                      <p>
+                        We may also disclose information if required to do so by law, court order, subpoena, or valid governmental request, or when
+                        we believe in good faith that disclosure is necessary to protect our legal rights, investigate fraud or unlawful tracking, or
+                        protect the safety of any person.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="transfers" title="6. International Data Transfers">
+                      <p>
+                        Our cloud hosting, database, mapping, and routing service providers may process or store data on servers located outside
+                        your country of residence (including outside India). By using FleetVane, you understand and consent to the transfer and
+                        processing of your information in such jurisdictions, subject to the privacy and security practices of those providers.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="security" title="7. Security Safeguards &amp; Disclaimer">
+                      <p>
+                        We implement reasonable technical and organizational measures designed to protect your data, including encrypted password
+                        hashing, authenticated API access, role- and organization-based data isolation, HTTPS transport, and automated abuse controls.
+                      </p>
+                      <p>
+                        However, no method of electronic transmission or storage is 100% secure. You acknowledge and accept that you transmit data to
+                        the Platform at your own risk, and we cannot guarantee absolute security against unauthorized access, breaches, or third-party
+                        interference.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="retention" title="8. Data Retention &amp; Automatic Cleanup">
+                      <ul className="list-disc list-inside ml-1 space-y-1.5">
+                        <li><strong>Historical Location Data:</strong> Historical GPS telemetry records are automatically purged after approximately <strong>30 days</strong> to minimize stored location history.</li>
+                        <li><strong>Account &amp; Operational Records:</strong> Retained while your account remains active or until you delete your account or request erasure.</li>
+                        <li><strong>Authentication Sessions:</strong> Temporary session credentials and invitation links expire automatically after their configured validity period.</li>
+                        <li><strong>Evaluation &amp; Demo Data:</strong> Sample data in demonstration accounts may be reset or cleared periodically without notice.</li>
+                      </ul>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="rights" title="9. Your Rights (India DPDP Act &amp; Self-Service Controls)">
+                      <p>
+                        Subject to applicable law—including India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act)—you have the right to:
+                      </p>
+                      <ul className="list-disc list-inside ml-1 space-y-1.5">
+                        <li>Access a summary of the personal data associated with your account;</li>
+                        <li>Request correction or updating of inaccurate or incomplete personal details;</li>
+                        <li>Withdraw consent for ongoing location sharing by disconnecting your GPS client or disabling browser location permissions;</li>
+                        <li>
+                          <strong>Delete Your Account &amp; Data:</strong> Permanently erase your account, linked device identifiers, active sessions,
+                          and associated telemetry records at any time from the <strong>Account Deletion</strong> section in your Profile or Settings
+                          page, or by emailing us from your registered address (requests are generally processed within <strong>7 calendar days</strong>).
+                        </li>
+                      </ul>
+                      <p className="text-xs text-slate-500 mt-2">
+                        Note: Residual copies in provider system logs or backups, if any, are overwritten according to each provider&apos;s standard retention cycle.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="changes" title="10. Changes to This Privacy Policy">
+                      <p>
+                        We may revise this Privacy Policy periodically to reflect updates to the Platform, our service providers, or applicable legal
+                        requirements. Any updates will be posted on this page with a revised Effective Date. Your continued use of FleetVane after an
+                        update constitutes your acknowledgment of the revised Privacy Policy.
+                      </p>
+                    </Section>
+
+                    <Separator className="my-6" />
+
+                    <Section id="contact-information" title="11. Contact &amp; Grievance Redressal">
+                      <p>
+                        For questions, privacy requests, consent withdrawals, suspected unauthorized tracking reports, or grievance redressal, please
+                        contact:
+                      </p>
+                      <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-4 sm:p-5 mt-2 space-y-1.5 break-words [overflow-wrap:anywhere]">
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <p className="font-medium text-slate-800 dark:text-slate-200">Project Developers (DPDP Contact)</p>
+                          <p className="font-medium text-slate-800 dark:text-slate-200">FleetVane Privacy Contact</p>
                         </div>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 ml-6">
-                          Nawaz Khan &middot;{' '}
-                          <a href="https://github.com/Nawaz-khan-droid" target="_blank" rel="noreferrer" className="text-emerald-700 dark:text-emerald-400 hover:underline">
-                            github.com/Nawaz-khan-droid
-                          </a>
+                        <p className="text-sm text-slate-600 dark:text-slate-400 sm:ml-6">
+                          Independent Developers: Nawaz Khan &amp; Prem Palkar
                         </p>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 ml-6">
-                          Prem Palkar &middot;{' '}
-                          <a href="https://github.com/premmmmmmmmmm" target="_blank" rel="noreferrer" className="text-emerald-700 dark:text-emerald-400 hover:underline">
-                            github.com/premmmmmmmmmm
-                          </a>
+                        <p className="text-sm text-slate-600 dark:text-slate-400 sm:ml-6">
+                          Jurisdiction: Maharashtra, India
                         </p>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 ml-6">Jurisdiction: Maharashtra, India</p>
-                        <p className="text-sm text-emerald-700 dark:text-emerald-400 ml-6 font-medium">nawazkhanwork@gmail.com</p>
-                      </div>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="age-requirement" title="2. Age Requirement (18+)">
-                      <p>
-                        This platform is intended strictly for individuals aged <strong>18 years or older</strong>. We do not
-                        knowingly collect data from minors under 18. If a minor has submitted personal data, email{' '}
-                        <span className="font-medium text-emerald-700 dark:text-emerald-400">nawazkhanwork@gmail.com</span> for prompt deletion.
-                      </p>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="data-collected" title="3. Data Actually Collected & Stored">
-                      <SubSection id="personal-information" title="3.1 Account, Consent & Fleet Data">
-                        <ul className="list-disc list-inside ml-4 space-y-1.5">
-                          <li><strong>Account Data (<code>users</code>):</strong> Full name, email address, optional phone number, role (<code>CLIENT</code>, <code>DRIVER</code>, <code>MANAGER</code>, <code>ADMIN</code>), status, demo flag, <code>BCrypt</code>-hashed password, and logged signup consent (<code>terms_accepted</code>, <code>terms_accepted_at</code>, <code>terms_version</code>).</li>
-                          <li><strong>Organization &amp; Driver Data (<code>companies</code>, <code>driver_profiles</code>):</strong> Organization name, resource quotas, and driver license numbers / assigned vehicle IDs.</li>
-                          <li><strong>Fleet, Shipment &amp; PoD Data (<code>vehicles</code>, <code>depots</code>, <code>shipments</code>, <code>incident_reports</code>):</strong> Plate numbers, capacities, pickup/dropoff coordinates, package weight/dimensions, one-time QR pickup tokens, delay descriptions, and Proof of Delivery package photos &amp; signatures stored as Base64 text.</li>
-                        </ul>
-                        <p className="text-xs text-slate-500 mt-2">
-                          We do not collect Aadhaar, PAN, bank account, card, or GST billing details.
-                        </p>
-                      </SubSection>
-
-                      <SubSection id="location-data" title="3.2 Real-Time & Historical Traccar GPS Telemetry">
-                        <p>
-                          Collected via the <strong>Traccar Client</strong> mobile app (<code>/api/gps/ping</code> HTTP/HTTPS) or optional browser geolocation during active trips (<code>gps_devices</code> &amp; <code>gps_events</code>):
-                        </p>
-                        <ul className="list-disc list-inside ml-4 space-y-1.5">
-                          <li>Unique Traccar device identifier (<code>gps_device_identifier</code>) &amp; device label</li>
-                          <li>Latitude and longitude (noisy fixes with accuracy &gt; 100.0 m or invalid <code>[0,0]</code> are rejected)</li>
-                          <li>Speed, bearing/heading, horizontal accuracy (meters), and server UTC timestamps</li>
-                        </ul>
-                        <p className="text-xs text-slate-500 mt-2">
-                          Altitude and mobile battery level are not extracted or stored in the current schema.
-                        </p>
-                      </SubSection>
-
-                      <SubSection id="tokens" title="3.3 Authentication Tokens & Browser Storage">
-                        <ul className="list-disc list-inside ml-4 space-y-1.5">
-                          <li>Short-lived 15-minute JWT access tokens held in <code>localStorage</code> (<code>fleetvane_token</code>) and cleared immediately upon logout or account deletion.</li>
-                          <li>7-day refresh tokens stored SHA-256 hashed in PostgreSQL and sent as an <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie.</li>
-                          <li>48-hour SHA-256 hashed driver invitation tokens.</li>
-                        </ul>
-                      </SubSection>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="security" title="4. Security Practices & Anti-Stalking Rule">
-                      <ul className="list-disc list-inside ml-4 space-y-1.5">
-                        <li><strong>Password &amp; Access Security:</strong> Passwords are hashed using <code>BCrypt</code>. Database access runs strictly through authenticated Spring Boot APIs with JWT role/tenant checks and endpoint rate limiting (client-side Supabase PostgREST keys are not used).</li>
-                        <li><strong>Anti-Stalking Rule:</strong> Users and administrators are strictly prohibited from installing or connecting Traccar Client on any phone or vehicle without explicit informed consent of the owner/driver. Reported abuse results in immediate suspension and telemetry deletion.</li>
-                      </ul>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="subprocessors" title="5. Third-Party Sub-Processors">
-                      <ul className="list-disc list-inside ml-4 space-y-1.5">
-                        <li><strong>Supabase (PostgreSQL):</strong> Primary database storage for accounts, shipments, PoD, and GPS history.</li>
-                        <li><strong>Render.com:</strong> Container hosting for the Java backend &amp; Next.js frontend and transient console logs.</li>
-                        <li><strong>Google Maps Platform:</strong> Interactive maps and route/traffic calculation (when enabled).</li>
-                        <li><strong>MapTiler / OpenStreetMap &amp; CartoDB:</strong> Leaflet map tile delivery.</li>
-                        <li><strong>OSRM (<code>router.project-osrm.org</code>):</strong> External HTTP route geometry and distance computation.</li>
-                        <li><strong>SendGrid (Optional):</strong> Email delivery for driver activation links if configured.</li>
-                      </ul>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="data-retention" title="6. 30-Day Automatic Telemetry Cleanup & Retention">
-                      <ul className="list-disc list-inside ml-4 space-y-1.5">
-                        <li><strong>Automatic 30-Day Purge:</strong> A scheduled backend cleanup job automatically deletes historical <code>gps_events</code> telemetry older than <strong>30 days</strong> (as well as expired tokens) to keep Supabase storage compact and prevent stale location retention.</li>
-                        <li><strong>Latest Position (<code>gps_devices</code>):</strong> Overwritten on every valid ping.</li>
-                        <li><strong>Tokens &amp; Caches:</strong> Refresh tokens expire in 7 days; invite tokens in 48 hours; in-memory route corridor cache in 10 minutes.</li>
-                      </ul>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="dpdp-rights" title="7. Danger Zone Deletion & India DPDP Act Rights">
-                      <p>
-                        Under India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act), you remain in full control of your data:
-                      </p>
-                      <ul className="list-disc list-inside ml-4 space-y-1.5">
-                        <li><strong>Danger Zone Instant Erasure:</strong> Users can permanently erase their account and all associated telemetry records immediately via the <strong>Danger Zone in Profile / Settings</strong> (<code>DELETE /api/auth/account</code>), which cascade-deletes linked Traccar device IDs, saved routes, GPS logs, and session tokens.</li>
-                        <li><strong>Email Deletion (7-Day SLA):</strong> You can also email <strong>nawazkhanwork@gmail.com</strong> from your registered email address for complete deletion within <strong>7 calendar days</strong>.</li>
-                      </ul>
-                    </Section>
-
-                    <Separator className="my-6" />
-
-                    <Section id="contact-information" title="8. Contact">
-                      <div className="bg-slate-50 dark:bg-slate-800/50 rounded-lg p-5 space-y-2">
-                        <p className="font-medium text-slate-800 dark:text-slate-200">Project Developers</p>
-                        <p className="text-xs text-slate-500">Nawaz Khan: https://github.com/Nawaz-khan-droid</p>
-                        <p className="text-xs text-slate-500">Prem Palkar: https://github.com/premmmmmmmmmm</p>
-                        <div className="flex items-center gap-2 text-sm">
+                        <div className="flex items-center gap-2 text-sm sm:ml-6 pt-1 min-w-0">
                           <Mail className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline">
+                          <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline break-all">
                             nawazkhanwork@gmail.com
                           </a>
                         </div>
@@ -320,9 +398,9 @@ export default function LegalPrivacyPage() {
       </main>
 
       <footer className="mt-auto border-t bg-slate-900 text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-slate-500">FleetVane &middot; Independent Group Project</p>
-          <p className="text-xs text-slate-600">nawazkhanwork@gmail.com</p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
+          <p className="text-sm text-slate-500">FleetVane &middot; Independent Software Project</p>
+          <p className="text-xs text-slate-500 break-all">nawazkhanwork@gmail.com</p>
         </div>
       </footer>
     </div>

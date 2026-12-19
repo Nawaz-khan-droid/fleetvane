@@ -92,9 +92,9 @@ export default function ClientProfile() {
             <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
               <Building className="w-6 h-6 text-blue-600 dark:text-blue-400" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-sm text-slate-500 dark:text-slate-400">Company / Organization</p>
-              <p className="font-semibold text-slate-900 dark:text-white">{user?.name}</p>
+              <p className="font-semibold text-slate-900 dark:text-white break-words">{user?.name}</p>
             </div>
           </div>
 
@@ -102,9 +102,9 @@ export default function ClientProfile() {
             <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
               <Mail className="w-6 h-6 text-blue-600 dark:text-blue-400" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-sm text-slate-500 dark:text-slate-400">Contact Email</p>
-              <p className="font-semibold text-slate-900 dark:text-white">{user?.email}</p>
+              <p className="font-semibold text-slate-900 dark:text-white break-all">{user?.email}</p>
             </div>
           </div>
 

@@ -319,7 +319,7 @@ export default function ManagerLayout({ children, title }: ManagerLayoutProps) {
       {/* ── Main area ───────────────────────────────────── */}
       <div className="flex-1 flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 min-w-0">
         {/* Topbar */}
-        <header className={`h-14 border-b bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 px-4 md:px-6 flex items-center justify-between shrink-0 z-10 ${isMapPage ? "hidden" : ""}`}>
+        <header className={`h-14 border-b bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 px-4 md:px-6 flex items-center justify-between shrink-0 z-10 ${isMapPage ? "lg:hidden" : ""}`}>
           <div className="flex items-center gap-3 min-w-0">
             <button
               className="lg:hidden p-2 -ml-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
@@ -352,12 +352,12 @@ export default function ManagerLayout({ children, title }: ManagerLayoutProps) {
         </header>
 
         {/* Content */}
-        <main className={`flex-1 overflow-auto ${isMapPage ? "p-0 relative" : "p-4 md:p-6 lg:p-8"}`}>
+        <main className={`flex-1 min-w-0 ${isMapPage ? "p-0 relative overflow-hidden" : "p-4 md:p-6 lg:p-8 overflow-y-auto overflow-x-hidden"}`}>
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className="h-full"
+            className="h-full w-full min-w-0"
           >
             {children}
           </motion.div>

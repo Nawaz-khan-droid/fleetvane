@@ -260,8 +260,8 @@ export default function ManagerDevices() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto min-w-0">
+          <div className="relative flex-1 min-w-[180px] sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
               placeholder="Search name, identifier, driver..."
@@ -482,15 +482,16 @@ export default function ManagerDevices() {
 
       {/* Add / Edit Device Modal */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[460px] rounded-2xl p-6">
-          <DialogHeader>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] sm:max-w-[460px] flex flex-col overflow-hidden rounded-2xl p-0 gap-0">
+          <DialogHeader className="px-6 py-4 pr-12 border-b border-slate-200 dark:border-slate-800 shrink-0 text-left">
             <DialogTitle className="text-xl flex items-center gap-2">
               <Smartphone className="w-5 h-5 text-blue-600" />
               {editingDevice ? 'Edit GPS Device' : 'Add GPS Device'}
             </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSave} className="space-y-4 pt-3">
+          <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 custom-scrollbar">
             <div className="space-y-1.5">
               <Label htmlFor="device-name">
                 Name <span className="text-red-500">*</span>
@@ -549,7 +550,8 @@ export default function ManagerDevices() {
               </select>
             </div>
 
-            <DialogFooter className="pt-3 gap-2">
+            </div>
+            <DialogFooter className="shrink-0 px-6 py-4 border-t border-slate-200 dark:border-slate-800 gap-2">
               <DialogClose asChild>
                 <Button type="button" variant="outline" className="rounded-xl">
                   Cancel

@@ -165,6 +165,18 @@ class AuthServiceTest {
     }
 
     @Test
+    void testDeleteAccount_RejectsDemoAccountDeletion() {
+        User demoUser = new User("manager@fleetvane.com", "hash", "Operations Manager", "MANAGER");
+        demoUser.setId(42L);
+        demoUser.setDemo(true);
+        when(userRepository.findById(42L)).thenReturn(Optional.of(demoUser));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> authService.deleteAccount(42L));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(userRepository, never()).delete(any());
+    }
+
+    @Test
     void testDeleteAccount_DeletesNonAdminCleanly() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 

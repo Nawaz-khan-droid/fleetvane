@@ -344,6 +344,7 @@ select:focus-visible,
 }
 
 .powered-marquee-viewport {
+  width: 100%;
   max-width: 680px;
   margin: 0 auto;
   overflow: hidden;

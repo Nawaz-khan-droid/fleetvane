@@ -265,12 +265,13 @@ export default function ManagerDrivers() {
                 );
               })()}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px] rounded-2xl p-6">
-              <DialogHeader>
+            <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] sm:max-w-[425px] flex flex-col overflow-hidden rounded-2xl p-0 gap-0">
+              <DialogHeader className="px-6 py-4 pr-12 border-b border-slate-200 dark:border-slate-800 shrink-0 text-left">
                 <DialogTitle className="text-xl">Add New Driver</DialogTitle>
               </DialogHeader>
 
-              <form onSubmit={(e) => { e.preventDefault(); handleCreateDriver(); }} className="space-y-4 pt-4">
+              <form onSubmit={(e) => { e.preventDefault(); handleCreateDriver(); }} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 custom-scrollbar">
                 {authState.user?.companyId === 1 && (
                   <div className="bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 p-3 rounded-lg text-sm mb-4">
                     Demo Mode — Driver will be instantly activated with password Driver123!
@@ -371,7 +372,8 @@ export default function ManagerDrivers() {
                   </Popover>
                 </div>
 
-                <DialogFooter className="pt-4">
+                </div>
+                <DialogFooter className="shrink-0 px-6 py-4 border-t border-slate-200 dark:border-slate-800">
                   <DialogClose asChild>
                     <Button type="button" variant="outline" className="rounded-xl">Cancel</Button>
                   </DialogClose>

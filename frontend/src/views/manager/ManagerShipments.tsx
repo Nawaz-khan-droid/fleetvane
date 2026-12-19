@@ -270,14 +270,14 @@ export default function ManagerShipments() {
   }
 
   return (
-    <div className="space-y-6 relative pb-24">
+    <div className="space-y-6 relative pb-24 w-full min-w-0">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 w-full min-w-0">
+        <div className="w-full sm:w-auto">
           <p className="text-sm text-slate-500 dark:text-slate-400">Track and assign fleet shipments.</p>
         </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
+        <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto min-w-0">
+          <div className="relative flex-1 min-w-0 sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
               placeholder="Search ID, location, driver..."
@@ -307,12 +307,12 @@ export default function ManagerShipments() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+      <div className="flex w-full sm:w-auto sm:inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-1 overflow-x-auto no-scrollbar">
         {(['ALL', 'REQUESTED', 'IN_TRANSIT', 'DELIVERED'] as FilterTab[]).map((tab) => (
           <button
             key={tab}
             onClick={() => { setActiveTab(tab); setCurrentPage(1); }}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex-1 sm:flex-initial whitespace-nowrap px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
               activeTab === tab
                 ? 'bg-white dark:bg-slate-900 shadow-sm text-blue-600 dark:text-blue-400'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -324,8 +324,8 @@ export default function ManagerShipments() {
       </div>
 
       {/* Table Card */}
-      <div className="rounded-2xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
+      <div className="w-full rounded-2xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+        <div className="w-full overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
@@ -445,7 +445,7 @@ export default function ManagerShipments() {
             initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 50 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white rounded-2xl px-6 py-3 flex items-center gap-4 shadow-xl z-50 border border-slate-800"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 max-w-[calc(100vw-2rem)] bg-slate-900 text-white rounded-2xl px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-center gap-2 sm:gap-4 shadow-xl z-50 border border-slate-800"
           >
             <span className="text-sm font-medium whitespace-nowrap">{selectedIds.size} selected</span>
             <div className="w-px h-4 bg-slate-700" />
@@ -474,14 +474,14 @@ export default function ManagerShipments() {
 
       {/* Assign Dialog */}
       <Dialog open={assignDialogOpen} onOpenChange={(open) => { setAssignDialogOpen(open); if (!open) setAssigningShipment(null); }}>
-        <DialogContent className="sm:max-w-[425px] p-6 rounded-2xl">
-          <DialogHeader>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] sm:max-w-[425px] flex flex-col overflow-hidden p-0 gap-0 rounded-2xl">
+          <DialogHeader className="px-6 py-4 pr-12 border-b border-slate-200 dark:border-slate-800 shrink-0 text-left">
             <DialogTitle className="text-xl">Assign Resources</DialogTitle>
             <DialogDescription>
               Assign a vehicle and driver for shipment {String(assigningShipment?.id || "").slice(0, 8)}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4 custom-scrollbar">
             {/* Vehicle Selection with Proximity Ranking */}
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-900 dark:text-slate-100 flex items-center justify-between">
@@ -573,7 +573,7 @@ export default function ManagerShipments() {
               </Select>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0 px-6 py-4 border-t border-slate-200 dark:border-slate-800">
             <Button variant="outline" onClick={() => setAssignDialogOpen(false)} className="rounded-xl">Cancel</Button>
             <Button disabled={assigning || !selectedVehicleId || !selectedDriverId} onClick={handleAssign} className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white">
               {assigning ? 'Assigning...' : 'Assign Shipment'}

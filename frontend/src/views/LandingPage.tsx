@@ -225,7 +225,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#020617] text-slate-900 dark:text-slate-100 font-sans">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#020617] text-slate-900 dark:text-slate-100 font-sans overflow-x-clip">
       {/* Top scroll progress indicator */}
       <div
         className="fixed top-0 left-0 h-1 bg-blue-600 z-[60] transition-all duration-75 ease-out"
@@ -324,28 +324,28 @@ export default function LandingPage() {
 
       <main className="flex-1 pt-16">
         {/* Hero Section */}
-        <section className="relative bg-[#F8FAFC] dark:bg-[#020617] border-b border-slate-200 dark:border-slate-800 py-24 md:py-32 overflow-hidden">
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <section className="relative bg-[#F8FAFC] dark:bg-[#020617] border-b border-slate-200 dark:border-slate-800 py-16 sm:py-24 md:py-32 overflow-x-clip">
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
             <motion.div
               initial="hidden"
               animate="visible"
               variants={stagger}
-              className="text-center max-w-3xl mx-auto space-y-8"
+              className="text-center max-w-3xl mx-auto space-y-6 sm:space-y-8 w-full"
             >
-              <motion.h1 variants={fadeUp} className="text-4xl sm:text-5xl md:text-6xl font-serif font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1]">
+              <motion.h1 variants={fadeUp} className="text-3xl sm:text-5xl md:text-6xl font-serif font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.12] break-words">
                 {t.landing.heroTitle}
               </motion.h1>
 
-              <motion.p variants={fadeUp} className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl mx-auto font-sans">
+              <motion.p variants={fadeUp} className="text-base sm:text-xl text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl mx-auto font-sans">
                 {t.landing.heroSubtitle}
               </motion.p>
 
-              <motion.div variants={fadeUp} className="flex flex-col sm:flex-row justify-center items-center gap-3 pt-4">
-                <Button size="lg" onClick={() => navigate('/signup')} className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-10 py-6 text-lg rounded-xl shadow-sm transition-transform active:scale-95 flex items-center justify-center gap-2">
+              <motion.div variants={fadeUp} className="flex flex-col sm:flex-row justify-center items-stretch sm:items-center gap-3 pt-2 sm:pt-4">
+                <Button size="lg" onClick={() => navigate('/signup')} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 sm:px-10 py-5 sm:py-6 text-base sm:text-lg rounded-xl shadow-sm transition-transform active:scale-95 flex items-center justify-center gap-2">
                   {t.landing.heroCta}
                   <ArrowRight className="w-5 h-5" />
                 </Button>
-                <Button size="lg" variant="outline" onClick={() => setDemoOpen(true)} className="border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold px-7 py-6 text-base rounded-xl shadow-sm">
+                <Button size="lg" variant="outline" onClick={() => setDemoOpen(true)} className="w-full sm:w-auto border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold px-6 sm:px-7 py-5 sm:py-6 text-base rounded-xl shadow-sm">
                   Try Live Demo
                 </Button>
               </motion.div>
@@ -528,13 +528,13 @@ export default function LandingPage() {
         <FaqSection id="faq" />
 
         {/* CTA Section */}
-        <section id="contact" className="py-24 md:py-32 bg-[#0F172A] text-white">
+        <section id="contact" className="py-20 sm:py-24 md:py-32 bg-[#0F172A] text-white">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-            <h2 className="text-4xl md:text-5xl font-serif font-extrabold tracking-tight">
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-extrabold tracking-tight">
               {t.landing.ctaTitle}
             </h2>
             <div className="flex justify-center pt-4">
-              <Button size="lg" onClick={() => navigate('/signup')} className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-10 py-6 text-lg rounded-xl shadow-sm transition-transform active:scale-95">
+              <Button size="lg" onClick={() => navigate('/signup')} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-bold px-8 sm:px-10 py-5 sm:py-6 text-base sm:text-lg rounded-xl shadow-sm transition-transform active:scale-95">
                 {t.landing.ctaCta}
               </Button>
             </div>
@@ -599,22 +599,8 @@ export default function LandingPage() {
             ))}
           </div>
 
-          <div className="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500 dark:text-slate-500">
+          <div className="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center sm:justify-between text-center sm:text-left text-sm text-slate-500 dark:text-slate-500">
             <div>FleetVane &middot; Independent Group Software Project (Educational &amp; Testing Only)</div>
-            <div className="flex items-center gap-8">
-              <a
-                href="/about"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('/about');
-                }}
-                className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors"
-              >
-                About
-              </a>
-              <button type="button" onClick={() => navigate('/privacy')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Privacy Policy</button>
-              <button type="button" onClick={() => navigate('/terms')} className="hover:text-slate-900 dark:hover:text-slate-300 transition-colors">Terms &amp; Disclaimer</button>
-            </div>
           </div>
         </div>
       </footer>

@@ -39,7 +39,7 @@ public class SimulationService {
 
     private static final long TICK_DELAY_SECONDS = 2L;
     private static final long TICK_PERIOD_SECONDS = 5L;
-    private static final double DEFAULT_DEMO_DISTANCE_PER_TICK_KM = 1.0;
+    private static final double DEFAULT_DEMO_DISTANCE_PER_TICK_KM = 0.35;
 
     private final OsrmRoutingService osrmRoutingService;
     private final SimpMessagingTemplate ws;
@@ -47,10 +47,11 @@ public class SimulationService {
     private final DriverProfileRepository driverProfileRepository;
     private final Random random = new Random();
 
-    @Value("${fleetvane.simulation.demo-distance-per-tick-km:1.0}")
+    @Value("${fleetvane.simulation.demo-distance-per-tick-km:0.35}")
     private double demoDistancePerTickKm = DEFAULT_DEMO_DISTANCE_PER_TICK_KM;
 
     private final Map<Long, SimulatedVehicleState> simulatedVehicles = new ConcurrentHashMap<>();
+    private final Map<Long, List<double[]>> cachedCorridorPaths = new ConcurrentHashMap<>();
     private ScheduledExecutorService scheduler;
     private volatile boolean running = false;
 
@@ -238,6 +239,7 @@ public class SimulationService {
 
         for (SimulatedVehicleState state : initialFleet) {
             state.path = resolveRoadPath(
+                    state.id,
                     new double[]{state.originLat, state.originLng},
                     new double[]{state.destLat, state.destLng});
             if (!state.path.isEmpty()) {
@@ -359,16 +361,114 @@ public class SimulationService {
         return hasIdentifier || hasRecentPing;
     }
 
-    private List<double[]> resolveRoadPath(double[] origin, double[] dest) {
+    private List<double[]> resolveRoadPath(Long vehicleId, double[] origin, double[] dest) {
+        List<double[]> cached = cachedCorridorPaths.get(vehicleId);
+        if (cached != null && cached.size() > 2) {
+            return cached;
+        }
         if (osrmRoutingService != null) {
-            try {
-                OsrmRoutingService.RouteResult result = osrmRoutingService.getRoute(List.of(origin, dest));
-                if (result != null && result.geometry() != null && result.geometry().size() > 1) {
-                    return result.geometry();
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    OsrmRoutingService.RouteResult result = osrmRoutingService.getRoute(List.of(origin, dest));
+                    if (result != null && result.geometry() != null && result.geometry().size() > 2) {
+                        List<double[]> roadGeometry = List.copyOf(result.geometry());
+                        cachedCorridorPaths.put(vehicleId, roadGeometry);
+                        return roadGeometry;
+                    }
+                } catch (Exception ignored) {}
+                if (attempt == 0) {
+                    try {
+                        Thread.sleep(200L);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
                 }
-            } catch (Exception ignored) {}
+            }
+        }
+        List<double[]> roadFallback = curatedRoadFallback(vehicleId);
+        if (roadFallback != null && roadFallback.size() > 2) {
+            return densifyRoadWaypoints(roadFallback, 4);
         }
         return interpolateFallback(origin, dest, 25);
+    }
+
+    /**
+     * Multi-point highway/arterial waypoints for demo MMR corridors when OSRM is unreachable,
+     * avoiding straight-line jumps across water bodies and buildings.
+     */
+    private List<double[]> curatedRoadFallback(Long vehicleId) {
+        if (vehicleId == null) return null;
+        return switch (vehicleId.intValue()) {
+            // Mumbai Port (Sewri) -> Eastern Freeway -> Chembur -> Vashi Bridge -> Navi Mumbai APMC
+            case 9001 -> List.of(
+                    new double[]{19.0028, 72.8529},
+                    new double[]{19.0209, 72.8576},
+                    new double[]{19.0419, 72.8758},
+                    new double[]{19.0518, 72.8996},
+                    new double[]{19.0558, 72.9219},
+                    new double[]{19.0628, 72.9685},
+                    new double[]{19.0666, 72.9901},
+                    new double[]{19.0770, 72.9980}
+            );
+            // BKC G-Block -> Bandra -> Mahim Causeway -> Worli/Annie Besant Rd -> Lower Parel
+            case 9002 -> List.of(
+                    new double[]{19.0660, 72.8680},
+                    new double[]{19.0604, 72.8543},
+                    new double[]{19.0544, 72.8414},
+                    new double[]{19.0405, 72.8412},
+                    new double[]{19.0243, 72.8384},
+                    new double[]{19.0132, 72.8304},
+                    new double[]{19.0010, 72.8310}
+            );
+            // Bhiwandi -> NH-848 / Kasheli Bridge -> Balkum -> Majiwada -> Thane Wagle Estate
+            case 9003 -> List.of(
+                    new double[]{19.2967, 73.0631},
+                    new double[]{19.2665, 73.0320},
+                    new double[]{19.2422, 73.0085},
+                    new double[]{19.2225, 72.9935},
+                    new double[]{19.2116, 72.9814},
+                    new double[]{19.1995, 72.9684},
+                    new double[]{19.1860, 72.9560}
+            );
+            // JNPT -> NH-348 -> Jasai -> Chirner Rd -> Palaspe -> Panvel
+            case 9004 -> List.of(
+                    new double[]{18.9490, 72.9510},
+                    new double[]{18.9522, 72.9718},
+                    new double[]{18.9655, 73.0046},
+                    new double[]{18.9776, 73.0378},
+                    new double[]{18.9834, 73.0764},
+                    new double[]{18.9879, 73.1066},
+                    new double[]{18.9902, 73.1277}
+            );
+            // Andheri East WEH -> Jogeshwari-Vikhroli Link Rd (JVLR) -> SEEPZ -> Powai
+            case 9005 -> List.of(
+                    new double[]{19.1230, 72.8560},
+                    new double[]{19.1268, 72.8634},
+                    new double[]{19.1279, 72.8744},
+                    new double[]{19.1255, 72.8856},
+                    new double[]{19.1228, 72.8935},
+                    new double[]{19.1210, 72.8980}
+            );
+            default -> null;
+        };
+    }
+
+    private List<double[]> densifyRoadWaypoints(List<double[]> waypoints, int subdivisionsPerSegment) {
+        List<double[]> dense = new ArrayList<>();
+        for (int i = 0; i < waypoints.size() - 1; i++) {
+            double[] a = waypoints.get(i);
+            double[] b = waypoints.get(i + 1);
+            for (int step = 0; step < subdivisionsPerSegment; step++) {
+                double t = (double) step / subdivisionsPerSegment;
+                dense.add(new double[]{
+                        a[0] + (b[0] - a[0]) * t,
+                        a[1] + (b[1] - a[1]) * t
+                });
+            }
+        }
+        dense.add(waypoints.get(waypoints.size() - 1));
+        return dense;
     }
 
     private List<double[]> interpolateFallback(double[] origin, double[] dest, int steps) {
