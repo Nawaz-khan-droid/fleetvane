@@ -1,0 +1,5 @@
+# Unused Spring Framework 6.2.19 advisories fixed only in 7.0.9 (Spring Boot 4.x).
+# FleetVane does not use XsltView, SseEmitter/FragmentsRendering, or EscapedErrors.
+# CVE-2026-59281 (MODERATE, EscapedErrors) is not matched by severity: CRITICAL,HIGH.
+CVE-2026-47890 exp:2027-06-30
+CVE-2026-47884 exp:2027-06-30
