@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 public class DriverController {
 
     private final DriverService driverService;
-    private final com.fleetvane.driver.shift.DriverShiftService shiftService;
 
     private Long getCurrentCompanyId() {
         String userIdStr = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
@@ -64,18 +63,6 @@ public class DriverController {
     public org.springframework.http.ResponseEntity<Void> deleteDriver(@PathVariable Long userId) {
         driverService.deleteDriver(userId, getCurrentCompanyId());
         return org.springframework.http.ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/me/shift/start")
-    @PreAuthorize("hasAnyAuthority('DRIVER', 'ROLE_DRIVER')")
-    public com.fleetvane.driver.shift.DriverShift startShift(Authentication authentication, @RequestParam Long vehicleId) {
-        return shiftService.startShift(authenticatedUserId(authentication), vehicleId);
-    }
-
-    @PostMapping("/me/shift/end")
-    @PreAuthorize("hasAnyAuthority('DRIVER', 'ROLE_DRIVER')")
-    public com.fleetvane.driver.shift.DriverShift endShift(Authentication authentication) {
-        return shiftService.endShift(authenticatedUserId(authentication));
     }
 
     private Long authenticatedUserId(Authentication authentication) {

@@ -163,7 +163,6 @@ public class DriverService {
                 jdbcTemplate.update("UPDATE gps_devices SET driver_id = NULL WHERE driver_id = ?", userId);
                 jdbcTemplate.update("UPDATE shipments SET driver_id = NULL WHERE driver_id = ?", userId);
                 jdbcTemplate.update("UPDATE gps_events SET driver_id = NULL WHERE driver_id = ?", userId);
-                jdbcTemplate.update("DELETE FROM driver_shifts WHERE driver_id = ?", userId);
                 jdbcTemplate.update("DELETE FROM incident_reports WHERE driver_id = ?", userId);
                 jdbcTemplate.update("DELETE FROM invitation_tokens WHERE user_id = ?", userId);
                 jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
@@ -171,7 +170,7 @@ public class DriverService {
             driverProfileRepository.delete(profile);
             userRepository.deleteById(userId);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            throw new BusinessException("Cannot delete driver because they are still referenced by other records (e.g. shipments or shifts).", HttpStatus.CONFLICT);
+            throw new BusinessException("Cannot delete driver because they are still referenced by other records (e.g. shipments).", HttpStatus.CONFLICT);
         }
     }
 

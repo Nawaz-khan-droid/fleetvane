@@ -18,7 +18,6 @@ public final class UserCascadeCleanup {
         jdbcTemplate.update("DELETE FROM gps_devices WHERE driver_id = ?", userId);
         jdbcTemplate.update("UPDATE shipments SET driver_id = NULL WHERE driver_id = ?", userId);
         jdbcTemplate.update("DELETE FROM gps_events WHERE driver_id = ?", userId);
-        jdbcTemplate.update("DELETE FROM driver_shifts WHERE driver_id = ?", userId);
         jdbcTemplate.update("DELETE FROM incident_reports WHERE driver_id = ?", userId);
         jdbcTemplate.update("UPDATE incident_reports SET shipment_id = NULL WHERE shipment_id IN (SELECT id FROM shipments WHERE client_id = ?)", userId);
         jdbcTemplate.update("DELETE FROM shipments WHERE client_id = ?", userId);
@@ -69,7 +68,6 @@ public final class UserCascadeCleanup {
         jdbcTemplate.update("DELETE FROM shipments WHERE transport_company_id = ?", companyId);
         jdbcTemplate.update("DELETE FROM gps_events WHERE company_id = ? OR vehicle_id IN (SELECT id FROM vehicles WHERE company_id = ?)", companyId, companyId);
         jdbcTemplate.update("DELETE FROM gps_devices WHERE company_id = ?", companyId);
-        jdbcTemplate.update("DELETE FROM driver_shifts WHERE company_id = ?", companyId);
         jdbcTemplate.update("DELETE FROM driver_profiles WHERE company_id = ?", companyId);
         jdbcTemplate.update("DELETE FROM vehicles WHERE company_id = ?", companyId);
         jdbcTemplate.update("DELETE FROM depots WHERE company_id = ?", companyId);
