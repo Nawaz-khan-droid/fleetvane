@@ -244,10 +244,7 @@ export default function LegalTermsPage() {
                         </li>
                         <li>
                           <strong>Credential Confidentiality:</strong> You are solely responsible for safeguarding your login credentials, invitation
-                          links, and connected device identifiers, and for all activity conducted under your account. Notify us immediately at{' '}
-                          <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline break-all">
-                            nawazkhanwork@gmail.com
-                          </a>{' '}
+                          links, and connected device identifiers, and for all activity conducted under your account. Notify us immediately (see Section 15: Contact Information)
                           if you suspect unauthorized access or misuse.
                         </li>
                       </ul>
@@ -330,10 +327,7 @@ export default function LegalTermsPage() {
                       </p>
                       <p>
                         You may terminate your account at any time using the self-service account deletion option available within your Profile or
-                        Settings page, or by submitting a request to{' '}
-                        <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline break-all">
-                          nawazkhanwork@gmail.com
-                        </a>.
+                        Settings page, or by contacting us (see Section 15: Contact Information).
                         Upon termination, provisions regarding Warranties, Limitation of Liability, Indemnification, Compliance, Intellectual Property,
                         and Governing Law shall survive.
                       </p>
@@ -417,10 +411,7 @@ export default function LegalTermsPage() {
                         Act, 2023 (as amended from time to time), without regard to conflict-of-law principles.
                       </p>
                       <p>
-                        Before initiating formal proceedings, you agree to contact us in writing at{' '}
-                        <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline break-all">
-                          nawazkhanwork@gmail.com
-                        </a>{' '}
+                        Before initiating formal proceedings, you agree to contact us in writing (see Section 15: Contact Information)
                         to attempt good-faith informal resolution for at least 30 days. Subject to the foregoing, any unresolved disputes shall be
                         subject to the exclusive jurisdiction of the competent courts located in <strong>Maharashtra, India</strong>.
                       </p>
@@ -486,7 +477,6 @@ export default function LegalTermsPage() {
       <footer className="mt-auto border-t bg-slate-900 text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
           <p className="text-sm text-slate-500">FleetVane &middot; Independent Software Project</p>
-          <p className="text-xs text-slate-500 break-all">nawazkhanwork@gmail.com</p>
         </div>
       </footer>
     </div>

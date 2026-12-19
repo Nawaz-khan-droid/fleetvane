@@ -1,5 +1,5 @@
 'use client';
-import { Camera, PenTool, CheckCircle, X } from 'lucide-react';
+import { Camera, PenTool, CheckCircle, X, ChevronDown, ChevronUp } from 'lucide-react';
 import SignatureCanvas from 'react-signature-canvas';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -830,6 +830,79 @@ export default function DriverRoute() {
       ? { lat: destLat, lng: destLng }
       : null;
 
+  // ── Collapsible & draggable bottom sheet state ──────────
+  const [sheetExpanded, setSheetExpanded] = useState(true);
+  const [sheetDragOffset, setSheetDragOffset] = useState(0);
+  const sheetDragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startY: number;
+    deltaY: number;
+    moved: boolean;
+  }>({ active: false, pointerId: null, startY: 0, deltaY: 0, moved: false });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (mapProvider === 'leaflet' && mapRef.current?.invalidateSize) {
+        mapRef.current.invalidateSize();
+      } else if (mapProvider === 'google' && mapRef.current && window.google?.maps?.event) {
+        const center = mapRef.current.getCenter?.();
+        const zoom = mapRef.current.getZoom?.();
+        window.google.maps.event.trigger(mapRef.current, 'resize');
+        if (center) mapRef.current.setCenter(center);
+        if (zoom != null) mapRef.current.setZoom(zoom);
+      }
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [sheetExpanded, mapProvider]);
+
+  const handleSheetPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    sheetDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      deltaY: 0,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }, []);
+
+  const handleSheetPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const dy = e.clientY - drag.startY;
+    drag.deltaY = dy;
+    if (Math.abs(dy) >= 6) {
+      drag.moved = true;
+    }
+    if (sheetExpanded) {
+      setSheetDragOffset(Math.max(0, Math.min(dy, 260)));
+    } else {
+      setSheetDragOffset(Math.min(0, Math.max(dy, -220)));
+    }
+  }, [sheetExpanded]);
+
+  const handleSheetPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = sheetDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    const { deltaY, moved } = drag;
+    drag.active = false;
+    drag.pointerId = null;
+    setSheetDragOffset(0);
+
+    if (!moved) {
+      setSheetExpanded((prev) => !prev);
+    } else if (sheetExpanded && deltaY >= 40) {
+      setSheetExpanded(false);
+    } else if (!sheetExpanded && deltaY <= -40) {
+      setSheetExpanded(true);
+    }
+  }, [sheetExpanded]);
+
   // ── Loading state ──────────────────────────────────────
   if (loading) {
     return (
@@ -882,8 +955,8 @@ export default function DriverRoute() {
         </div>
       </div>
 
-      {/* Map Container */}
-      <div className="flex-1 w-full bg-slate-100 dark:bg-slate-800 relative z-0">
+      {/* Full-Height Map Container underneath sheet */}
+      <div className="absolute inset-0 w-full h-full bg-slate-100 dark:bg-slate-800 z-0">
         {shipment && (shipment.pickupLatitude ?? shipment.originLat) != null && (shipment.deliveryLatitude ?? shipment.destinationLat) != null ? (
           <div
             key={mapProvider}
@@ -903,100 +976,141 @@ export default function DriverRoute() {
         )}
       </div>
 
-      {/* Floating Bottom Panel */}
+      {/* Floating Collapsible Bottom Sheet */}
       {shipment && (
-        <motion.div
-          initial={{ y: '100%' }}
-          animate={{ y: 0 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-          className="absolute bottom-0 left-0 right-0 max-h-[46vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.2)] p-5 z-[1001] pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+        <div
+          style={{
+            transform: sheetDragOffset !== 0 ? `translateY(${sheetDragOffset}px)` : undefined,
+          }}
+          className={`absolute bottom-0 left-0 right-0 z-[1001] bg-white dark:bg-slate-900 rounded-t-3xl shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.28)] border-t border-slate-200/80 dark:border-slate-800 flex flex-col ${
+            sheetDragOffset === 0 ? 'transition-all duration-300 ease-out' : ''
+          } ${
+            sheetExpanded ? 'max-h-[58vh]' : 'h-[58px]'
+          }`}
         >
-          <div className="w-10 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mb-5" />
-          
-          <div className="max-w-md mx-auto w-full">
-            <p className="text-xs font-bold text-slate-500 tracking-wider uppercase mb-4">Current Route</p>
-            
-            <div className="relative pl-8 mb-6 space-y-5">
-              {/* Vertical dashed line */}
-              <div className="absolute left-3 top-5 bottom-5 w-0.5 border-l-2 border-dashed border-slate-200 dark:border-slate-700" />
-              
-              <div className="relative">
-                <div className="absolute -left-8 top-1">
-                  <MapPin className="w-5 h-5 text-emerald-500 fill-emerald-100 dark:fill-emerald-950" />
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 mb-0.5">Pickup</p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{shipment.originAddress}</p>
-                </div>
+          {/* Draggable + 1-Tap Header Strip (>= 48px touch target) */}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-expanded={sheetExpanded}
+            aria-label={sheetExpanded ? 'Collapse route details' : 'Expand route details'}
+            onPointerDown={handleSheetPointerDown}
+            onPointerMove={handleSheetPointerMove}
+            onPointerUp={handleSheetPointerUp}
+            onPointerCancel={handleSheetPointerUp}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setSheetExpanded((prev) => !prev);
+              }
+            }}
+            style={{ touchAction: 'none', overscrollBehaviorY: 'contain' }}
+            className="shrink-0 min-h-[56px] px-5 pt-2.5 pb-2 cursor-grab active:cursor-grabbing select-none flex flex-col justify-between"
+          >
+            <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-1.5" />
+            <div className="max-w-md mx-auto w-full flex items-center justify-between gap-2">
+              <div className="min-w-0 flex items-center gap-2">
+                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider uppercase shrink-0">
+                  Current Route
+                </p>
+                {!sheetExpanded && shipment.destinationAddress && (
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
+                    · {shipment.destinationAddress}
+                  </span>
+                )}
               </div>
-              
-              <div className="relative">
-                <div className="absolute -left-8 top-1">
-                  <MapPin className="w-5 h-5 text-red-500 fill-red-100 dark:fill-red-950" />
+              <span className="w-8 h-8 -mr-1.5 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
+                {sheetExpanded ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
+              </span>
+            </div>
+          </div>
+
+          {sheetExpanded && (
+            <div className="flex-1 overflow-y-auto px-5 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              <div className="max-w-md mx-auto w-full">
+                <div className="relative pl-8 mb-5 space-y-4">
+                  {/* Vertical dashed line */}
+                  <div className="absolute left-3 top-5 bottom-5 w-0.5 border-l-2 border-dashed border-slate-200 dark:border-slate-700" />
+
+                  <div className="relative">
+                    <div className="absolute -left-8 top-1">
+                      <MapPin className="w-5 h-5 text-emerald-500 fill-emerald-100 dark:fill-emerald-950" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 mb-0.5">Pickup</p>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{shipment.originAddress}</p>
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <div className="absolute -left-8 top-1">
+                      <MapPin className="w-5 h-5 text-red-500 fill-red-100 dark:fill-red-950" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-500 mb-0.5">Dropoff</p>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{shipment.destinationAddress}</p>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs text-slate-500 mb-0.5">Dropoff</p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{shipment.destinationAddress}</p>
-                </div>
+
+                {isDemoAccount && (
+                  <button
+                    onClick={handleTripToggle}
+                    className={`w-full py-3.5 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors ${
+                      isSimulating
+                        ? 'bg-red-600 hover:bg-red-700 shadow-red-600/20 shadow-lg'
+                        : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 shadow-lg'
+                    }`}
+                  >
+                    {isSimulating ? (
+                      <>
+                        <Square className="w-5 h-5 fill-current" />
+                        End Trip
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-5 h-5 fill-current" />
+                        Start Trip
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {isActiveTrip && activeStopCoords && (
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${activeStopCoords.lat},${activeStopCoords.lng}&travelmode=driving`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full mt-3 py-3.5 px-4 rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-colors"
+                  >
+                    <Navigation className="w-5 h-5 shrink-0" />
+                    Navigate in Google Maps
+                  </a>
+                )}
+
+                {shipment.status === 'EN_ROUTE_TO_PICKUP' && (
+                  <button
+                    onClick={() => setIsQrModalOpen(true)}
+                    className="w-full mt-3 py-3.5 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 shadow-lg"
+                  >
+                    <Camera className="w-5 h-5 shrink-0" />
+                    Scan QR at Pickup
+                  </button>
+                )}
+
+                {shipment.status === 'IN_TRANSIT' && (
+                  <button
+                    onClick={handleCompleteDeliveryClick}
+                    className="w-full mt-3 py-3.5 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 shadow-lg"
+                  >
+                    <CheckCircle className="w-5 h-5 shrink-0" />
+                    Complete Delivery
+                  </button>
+                )}
               </div>
             </div>
-
-            {isDemoAccount && (
-              <button
-                onClick={handleTripToggle}
-                className={`w-full py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors ${
-                  isSimulating 
-                    ? 'bg-red-600 hover:bg-red-700 shadow-red-600/20 shadow-lg' 
-                    : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20 shadow-lg'
-                }`}
-              >
-                {isSimulating ? (
-                  <>
-                    <Square className="w-5 h-5 fill-current" />
-                    End Trip
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-5 h-5 fill-current" />
-                    Start Trip
-                  </>
-                )}
-              </button>
-            )}
-
-            {isActiveTrip && activeStopCoords && (
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${activeStopCoords.lat},${activeStopCoords.lng}&travelmode=driving`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full mt-3 py-3.5 px-4 rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-colors"
-              >
-                <Navigation className="w-5 h-5 shrink-0" />
-                Navigate in Google Maps
-              </a>
-            )}
-
-            {shipment.status === 'EN_ROUTE_TO_PICKUP' && (
-              <button
-                onClick={() => setIsQrModalOpen(true)}
-                className="w-full mt-3 py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 shadow-lg"
-              >
-                <Camera className="w-5 h-5 shrink-0" />
-                Scan QR at Pickup
-              </button>
-            )}
-
-            {shipment.status === 'IN_TRANSIT' && (
-              <button
-                onClick={handleCompleteDeliveryClick}
-                className="w-full mt-3 py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-3 transition-colors bg-blue-600 hover:bg-blue-700 shadow-blue-600/20 shadow-lg"
-              >
-                <CheckCircle className="w-5 h-5 shrink-0" />
-                Complete Delivery
-              </button>
-            )}
-          </div>
-        </motion.div>
+          )}
+        </div>
       )}
 
       {isQrModalOpen && (

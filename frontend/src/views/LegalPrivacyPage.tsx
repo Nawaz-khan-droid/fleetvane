@@ -205,11 +205,8 @@ export default function LegalPrivacyPage() {
                     <Section id="age-requirement" title="2. Eligibility (18+ Only)">
                       <p>
                         FleetVane is intended strictly for individuals aged <strong>18 years or older</strong>. We do not knowingly collect personal
-                        information from minors. If you believe a minor has provided personal data to FleetVane, please contact us immediately at{' '}
-                        <a href="mailto:nawazkhanwork@gmail.com" className="text-emerald-700 dark:text-emerald-400 hover:underline break-all">
-                          nawazkhanwork@gmail.com
-                        </a>{' '}
-                        and we will take prompt steps to delete it.
+                        information from minors. If you believe a minor has provided personal data to FleetVane, please contact us immediately
+                        (see the Contact Information section below) and we will take prompt steps to delete it.
                       </p>
                     </Section>
 
@@ -400,7 +397,6 @@ export default function LegalPrivacyPage() {
       <footer className="mt-auto border-t bg-slate-900 text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
           <p className="text-sm text-slate-500">FleetVane &middot; Independent Software Project</p>
-          <p className="text-xs text-slate-500 break-all">nawazkhanwork@gmail.com</p>
         </div>
       </footer>
     </div>

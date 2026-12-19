@@ -279,7 +279,7 @@ public class DataInitializer implements CommandLineRunner {
             updateOrSaveActiveShipment(vTataPrima.getId(), clientId, "Mumbai Port Container Terminal", 19.0370, 72.8534, "Navi Mumbai APMC Freight Hub", 19.0770, 72.9980, 4200.0, 150, 100, 80, d1, transportId, "Heavy Machinery");
         }
         if (vBolero != null) {
-            updateOrSaveActiveShipment(vBolero.getId(), clientId, "Bandra Kurla Complex (BKC, G-Block)", 19.0660, 72.8680, "Lower Parel Commercial Hub", 19.0010, 72.8310, 650.0, 80, 60, 40, d2, transportId, "Electronics & Hardware");
+            updateOrSaveActiveShipment(vBolero.getId(), clientId, "Bandra Kurla Complex (WEH Junction)", 19.0558, 72.8452, "Lower Parel Commercial Hub", 19.0010, 72.8310, 650.0, 80, 60, 40, d2, transportId, "Electronics & Hardware");
         }
         if (vAshok != null) {
             updateOrSaveActiveShipment(vAshok.getId(), clientId, "Bhiwandi Freight Logistics Park", 19.2967, 73.0631, "Thane Wagle Industrial Estate", 19.1860, 72.9560, 7800.0, 200, 150, 100, d3, transportId, "Textiles & Apparel");

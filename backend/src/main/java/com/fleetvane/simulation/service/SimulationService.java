@@ -102,6 +102,7 @@ public class SimulationService {
         double speed;
         List<double[]> path;
         int pathIndex;
+        int pauseTicksRemaining;
 
         SimulatedVehicleState(Long id, String plateNumber, String type, String model,
                               Double capacity, String fuelType, String driverName,
@@ -226,8 +227,8 @@ public class SimulationService {
                         "Navi Mumbai APMC Freight Hub", 19.0770, 72.9980, 45.0),
                 new SimulatedVehicleState(9002L, "SIM-MH-02", "VAN", "Tata Ace EV (Sim)", 2000.0, "ELECTRIC",
                         "Priya Sharma (Sim)",
-                        "Bandra Kurla Complex (BKC, G-Block)", 19.0660, 72.8680,
-                        "Lower Parel Commercial Hub", 19.0010, 72.8310, 210.0),
+                        "Bandra Kurla Complex (WEH Junction)", 19.0558, 72.8452,
+                        "Lower Parel Commercial Hub", 19.0010, 72.8310, 195.0),
                 new SimulatedVehicleState(9003L, "SIM-MH-04", "TRUCK", "Ashok Leyland (Sim)", 20000.0, "DIESEL",
                         "Amit Singh (Sim)",
                         "Bhiwandi Freight Logistics Park", 19.2967, 73.0631,
@@ -277,6 +278,23 @@ public class SimulationService {
                 continue;
             }
 
+            // Pause briefly at Delivery before cleanly restarting from Pickup (no reverse ping-pong)
+            if (v.pauseTicksRemaining > 0) {
+                v.pauseTicksRemaining--;
+                v.speed = 0.0;
+                if (v.pauseTicksRemaining == 0) {
+                    double[] startPt = path.get(0);
+                    double[] nextPt = path.get(1);
+                    v.pathIndex = 0;
+                    v.lat = startPt[0];
+                    v.lng = startPt[1];
+                    v.heading = bearing(startPt[0], startPt[1], nextPt[0], nextPt[1]);
+                }
+                broadcastSimulatedVehicle(v);
+                moved++;
+                continue;
+            }
+
             int nextIndex = advancePathIndex(path, v.pathIndex, demoDistancePerTickKm);
             double[] prevPos = new double[]{v.lat, v.lng};
             double[] nextPos = path.get(nextIndex);
@@ -284,55 +302,50 @@ public class SimulationService {
             v.pathIndex = nextIndex;
             v.lat = nextPos[0];
             v.lng = nextPos[1];
-            v.heading = bearing(prevPos[0], prevPos[1], nextPos[0], nextPos[1]);
-            v.speed = 35.0 + random.nextDouble() * 20.0;
-
-            if (ws != null) {
-                try {
-                    VehicleLocationEvent event = new VehicleLocationEvent(
-                            v.id,
-                            v.plateNumber,
-                            v.lat,
-                            v.lng,
-                            v.heading,
-                            v.speed,
-                            "IN_USE",
-                            null,
-                            null,
-                            null,
-                            null,
-                            v.plateNumber,
-                            null,
-                            true
-                    );
-                    ws.convertAndSend("/topic/simulation.vehicles", event);
-                } catch (Exception ex) {
-                    log.debug("Failed to broadcast simulated vehicle {}: {}", v.plateNumber, ex.getMessage());
-                }
+            if (prevPos[0] != nextPos[0] || prevPos[1] != nextPos[1]) {
+                v.heading = bearing(prevPos[0], prevPos[1], nextPos[0], nextPos[1]);
             }
 
-            // Seamlessly reverse leg when destination is reached so simulated vehicles never stall
-            if (nextIndex >= path.size() - 1) {
-                String oldOrigin = v.originAddress;
-                double oldOLat = v.originLat;
-                double oldOLng = v.originLng;
-
-                v.originAddress = v.destinationAddress;
-                v.originLat = v.destLat;
-                v.originLng = v.destLng;
-                v.destinationAddress = oldOrigin;
-                v.destLat = oldOLat;
-                v.destLng = oldOLng;
-
-                List<double[]> reversed = new ArrayList<>(path);
-                Collections.reverse(reversed);
-                v.path = reversed;
-                v.pathIndex = 0;
+            boolean arrivedAtDelivery = nextIndex >= path.size() - 1;
+            if (arrivedAtDelivery) {
+                // Hold at Delivery for ~5 seconds (1 tick) before restarting cleanly from Pickup
+                v.speed = 0.0;
+                v.pauseTicksRemaining = 1;
+            } else {
+                v.speed = 35.0 + random.nextDouble() * 20.0;
             }
 
+            broadcastSimulatedVehicle(v);
             moved++;
         }
         return moved;
+    }
+
+    private void broadcastSimulatedVehicle(SimulatedVehicleState v) {
+        if (ws == null) {
+            return;
+        }
+        try {
+            VehicleLocationEvent event = new VehicleLocationEvent(
+                    v.id,
+                    v.plateNumber,
+                    v.lat,
+                    v.lng,
+                    v.heading,
+                    v.speed,
+                    "IN_USE",
+                    null,
+                    null,
+                    null,
+                    null,
+                    v.plateNumber,
+                    null,
+                    true
+            );
+            ws.convertAndSend("/topic/simulation.vehicles", event);
+        } catch (Exception ex) {
+            log.debug("Failed to broadcast simulated vehicle {}: {}", v.plateNumber, ex.getMessage());
+        }
     }
 
     /**
@@ -420,11 +433,9 @@ public class SimulationService {
                     new double[]{19.0666, 72.9901},
                     new double[]{19.0770, 72.9980}
             );
-            // BKC G-Block -> Bandra -> Mahim Causeway -> Worli/Annie Besant Rd -> Lower Parel
+            // Bandra WEH Junction -> Mahim Causeway -> Worli/Annie Besant Rd -> Lower Parel
             case 9002 -> List.of(
-                    new double[]{19.0660, 72.8680},
-                    new double[]{19.0604, 72.8543},
-                    new double[]{19.0544, 72.8414},
+                    new double[]{19.0558, 72.8452},
                     new double[]{19.0405, 72.8412},
                     new double[]{19.0243, 72.8384},
                     new double[]{19.0132, 72.8304},

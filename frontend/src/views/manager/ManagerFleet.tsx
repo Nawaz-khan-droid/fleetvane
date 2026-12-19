@@ -482,10 +482,95 @@ export default function ManagerFleet() {
   const [simVehicles, setSimVehicles] = useState<Vehicle[]>([]);
   const [togglingSimulation, setTogglingSimulation] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const fleetContainerRef = useRef<HTMLDivElement | null>(null);
+  const controlsPanelRef = useRef<HTMLDivElement | null>(null);
+  const routeRequestIdRef = useRef(0);
+  const [controlsPos, setControlsPos] = useState<{ x: number; y: number } | null>(null);
+  const controlsDragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startClientX: number;
+    startClientY: number;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  }>({ active: false, pointerId: null, startClientX: 0, startClientY: 0, startX: 0, startY: 0, moved: false });
+
+  const clampControlsPos = useCallback((x: number, y: number) => {
+    const container = fleetContainerRef.current;
+    const panel = controlsPanelRef.current;
+    if (!container || !panel) return { x, y };
+    const pad = 8;
+    const maxX = Math.max(pad, container.clientWidth - panel.offsetWidth - pad);
+    const maxY = Math.max(pad, container.clientHeight - panel.offsetHeight - pad);
+    return {
+      x: Math.min(Math.max(x, pad), maxX),
+      y: Math.min(Math.max(y, pad), maxY),
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth >= 768) {
       setControlsOpen(true);
+    }
+  }, []);
+
+  // Re-clamp draggable Map Controls when viewport resizes or panel expands/collapses
+  useEffect(() => {
+    const reClamp = () => {
+      setControlsPos((prev) => (prev ? clampControlsPos(prev.x, prev.y) : prev));
+    };
+    const raf = window.requestAnimationFrame(reClamp);
+    window.addEventListener('resize', reClamp);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', reClamp);
+    };
+  }, [controlsOpen, clampControlsPos]);
+
+  const handleControlsPointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const container = fleetContainerRef.current;
+    const panel = controlsPanelRef.current;
+    if (!container || !panel) return;
+    const cRect = container.getBoundingClientRect();
+    const pRect = panel.getBoundingClientRect();
+    const currentX = controlsPos ? controlsPos.x : pRect.left - cRect.left;
+    const currentY = controlsPos ? controlsPos.y : pRect.top - cRect.top;
+    controlsDragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startX: currentX,
+      startY: currentY,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }, [controlsPos]);
+
+  const handleControlsPointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = controlsDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (Math.hypot(dx, dy) >= 5) {
+      drag.moved = true;
+      setControlsPos(clampControlsPos(drag.startX + dx, drag.startY + dy));
+    }
+  }, [clampControlsPos]);
+
+  const handleControlsPointerUp = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = controlsDragRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    const wasTap = !drag.moved;
+    drag.active = false;
+    drag.pointerId = null;
+    if (wasTap) {
+      setControlsOpen((prev) => !prev);
     }
   }, []);
 
@@ -1459,6 +1544,7 @@ export default function ManagerFleet() {
   }, [optimizedRoutes, mapProvider]);
 
   const clearVehicleRoute = useCallback(() => {
+    routeRequestIdRef.current += 1;
     setRouteSource(null);
     const map = mapRef.current;
 
@@ -1532,6 +1618,7 @@ export default function ManagerFleet() {
     if (!map) return;
 
     clearVehicleRoute();
+    const requestId = routeRequestIdRef.current;
 
     if (!authState.token) return;
 
@@ -1606,9 +1693,13 @@ export default function ManagerFleet() {
         ? { coordinates: precomputedCoords, trafficIntervals: [], source: 'OSRM_FALLBACK' as const }
         : await fetchRouteWithTraffic(originPoint, destPoint, showTraffic && mapProvider === 'google');
 
+      if (requestId !== routeRequestIdRef.current) return;
+
       const coords = (routeData.coordinates && routeData.coordinates.length > 1)
         ? routeData.coordinates
         : await fetchRoadRoute(originPoint, destPoint);
+      if (requestId !== routeRequestIdRef.current) return;
+
       const intervals = routeData.trafficIntervals || [];
 
       if (!coords || coords.length < 2) {
@@ -1622,33 +1713,40 @@ export default function ManagerFleet() {
       if (mapProvider === 'leaflet') {
         if (typeof activeMap.getContainer !== 'function' || !activeMap.getContainer()?.isConnected) return;
         const L = (await import('leaflet')).default;
+        if (requestId !== routeRequestIdRef.current) return;
         const polylineGroup = renderLeafletCorridor(L, activeMap, coords, showTraffic ? intervals : []);
         vehicleRoutePolylineRef.current = polylineGroup;
 
-        // Pickup point
+        // Pickup point (labeled pin)
         if (hasPickup) {
           const originIcon = L.divIcon({
-            html: `<div style="width:24px;height:24px;border-radius:50%;background:#f59e0b;border:3px solid white;box-shadow:0 0 10px rgba(245,158,11,0.7);display:flex;align-items:center;justify-content:center;color:white;font-size:11px;font-weight:bold;">A</div>`,
+            html: `<div style="display:flex;align-items:center;gap:5px;white-space:nowrap;transform:translate(-12px,-12px);">
+              <div style="width:24px;height:24px;border-radius:50%;background:#10b981;border:2.5px solid white;box-shadow:0 2px 8px rgba(16,185,129,0.55);display:flex;align-items:center;justify-content:center;color:white;font-size:11px;font-weight:800;">A</div>
+              <span style="background:rgba(15,23,42,0.88);color:#ecfdf5;font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;border:1px solid rgba(16,185,129,0.55);box-shadow:0 2px 6px rgba(0,0,0,0.28);">Pickup</span>
+            </div>`,
             className: '',
             iconSize: [24, 24],
             iconAnchor: [12, 12],
           });
-          const originMarker = L.marker([pickupLat, pickupLng], { icon: originIcon })
+          const originMarker = L.marker([pickupLat, pickupLng], { icon: originIcon, zIndexOffset: 600 })
             .addTo(activeMap)
-            .bindPopup(`<b>Pickup Point</b><br/>${activeShipment?.originAddress || 'Origin'}`);
+            .bindPopup(`<b>Pickup</b><br/>${activeShipment?.originAddress || 'Origin'}`);
           leafletRouteMarkersRef.current.push(originMarker);
         }
 
-        // Destination flag pin
+        // Delivery point (labeled pin)
         const destIcon = L.divIcon({
-          html: `<div style="width:26px;height:26px;border-radius:50%;background:${routeColor};border:3px solid white;box-shadow:0 0 12px ${routeColor}bb;display:flex;align-items:center;justify-content:center;color:white;font-size:12px;font-weight:bold;">🏁</div>`,
+          html: `<div style="display:flex;align-items:center;gap:5px;white-space:nowrap;transform:translate(-12px,-12px);">
+            <div style="width:24px;height:24px;border-radius:50%;background:#ef4444;border:2.5px solid white;box-shadow:0 2px 8px rgba(239,68,68,0.55);display:flex;align-items:center;justify-content:center;color:white;font-size:11px;font-weight:800;">B</div>
+            <span style="background:rgba(15,23,42,0.88);color:#fef2f2;font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;border:1px solid rgba(239,68,68,0.55);box-shadow:0 2px 6px rgba(0,0,0,0.28);">Delivery</span>
+          </div>`,
           className: '',
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
         });
-        const destMarker = L.marker([destLat, destLng], { icon: destIcon })
+        const destMarker = L.marker([destLat, destLng], { icon: destIcon, zIndexOffset: 610 })
           .addTo(activeMap)
-          .bindPopup(`<b>Destination</b><br/>${activeShipment?.destinationAddress || 'Dropoff'}`);
+          .bindPopup(`<b>Delivery</b><br/>${activeShipment?.destinationAddress || 'Dropoff'}`);
         leafletRouteMarkersRef.current.push(destMarker);
 
         const bounds = polylineGroup.getBounds();
@@ -1661,41 +1759,47 @@ export default function ManagerFleet() {
         const polylines = renderGoogleCorridor(activeMap, coords, showTraffic ? intervals : []);
         vehicleGooglePolylineRef.current = polylines;
 
-        // Pickup Marker
+        // Pickup Marker (labeled pin)
         if (hasPickup) {
           const originMarker = new window.google.maps.Marker({
             map: activeMap,
             position: { lat: pickupLat, lng: pickupLng },
+            zIndex: 600,
             icon: {
               url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
-                  <circle cx="14" cy="14" r="12" fill="#f59e0b" stroke="#ffffff" stroke-width="2.5"/>
-                  <text x="14" y="18" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">A</text>
+                <svg xmlns="http://www.w3.org/2000/svg" width="84" height="30" viewBox="0 0 84 30">
+                  <circle cx="15" cy="15" r="12" fill="#10b981" stroke="#ffffff" stroke-width="2.5"/>
+                  <text x="15" y="19" font-family="Arial,sans-serif" font-size="11" font-weight="800" text-anchor="middle" fill="#ffffff">A</text>
+                  <rect x="31" y="5" width="50" height="20" rx="10" fill="#0f172a" fill-opacity="0.9" stroke="#10b981" stroke-width="1.2"/>
+                  <text x="56" y="19" font-family="Arial,sans-serif" font-size="10" font-weight="700" text-anchor="middle" fill="#ecfdf5">Pickup</text>
                 </svg>
               `),
-              scaledSize: new window.google.maps.Size(28, 28),
-              anchor: new window.google.maps.Point(14, 14),
+              scaledSize: new window.google.maps.Size(84, 30),
+              anchor: new window.google.maps.Point(15, 15),
             },
             title: `Pickup: ${activeShipment?.originAddress || 'Origin'}`,
           });
           googleRouteMarkersRef.current.push(originMarker);
         }
 
-        // Destination Marker
+        // Delivery Marker (labeled pin)
         const destMarker = new window.google.maps.Marker({
           map: activeMap,
           position: { lat: destLat, lng: destLng },
+          zIndex: 610,
           icon: {
             url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-              <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">
-                <circle cx="15" cy="15" r="13" fill="${routeColor}" stroke="#ffffff" stroke-width="2.5"/>
-                <text x="15" y="20" font-size="14" text-anchor="middle" fill="#ffffff">🏁</text>
+              <svg xmlns="http://www.w3.org/2000/svg" width="90" height="30" viewBox="0 0 90 30">
+                <circle cx="15" cy="15" r="12" fill="#ef4444" stroke="#ffffff" stroke-width="2.5"/>
+                <text x="15" y="19" font-family="Arial,sans-serif" font-size="11" font-weight="800" text-anchor="middle" fill="#ffffff">B</text>
+                <rect x="31" y="5" width="56" height="20" rx="10" fill="#0f172a" fill-opacity="0.9" stroke="#ef4444" stroke-width="1.2"/>
+                <text x="59" y="19" font-family="Arial,sans-serif" font-size="10" font-weight="700" text-anchor="middle" fill="#fef2f2">Delivery</text>
               </svg>
             `),
-            scaledSize: new window.google.maps.Size(30, 30),
+            scaledSize: new window.google.maps.Size(90, 30),
             anchor: new window.google.maps.Point(15, 15),
           },
-          title: `Destination: ${activeShipment?.destinationAddress || 'Dropoff'}`,
+          title: `Delivery: ${activeShipment?.destinationAddress || 'Dropoff'}`,
         });
         googleRouteMarkersRef.current.push(destMarker);
 
@@ -1731,9 +1835,10 @@ export default function ManagerFleet() {
       map.setZoom(13);
     }
 
+    // Single source of truth: the effect keyed by selectedVehicleId renders the route once
+    // and cancels any in-flight request from the previously selected vehicle.
     setSelectedVehicle(vehicle);
-    renderVehicleRoute(vehicle, trafficView);
-  }, [mapProvider, trafficView, renderVehicleRoute]);
+  }, [mapProvider]);
 
   // Auto-highlight OSRM road routes when Simulation is toggled ON
   useEffect(() => {
@@ -2053,7 +2158,7 @@ export default function ManagerFleet() {
       </AnimatePresence>
 
       {/* === MAIN FLEET VIEW: full-width immersive map === */}
-      <div className="relative w-full h-full rounded-none overflow-hidden">
+      <div ref={fleetContainerRef} className="relative w-full h-full rounded-none overflow-hidden">
         {/* Map Surface */}
         <div
           id="fleet-map"
@@ -2108,14 +2213,29 @@ export default function ManagerFleet() {
           sidebarPortal
         )}
 
-        {/* ── Bottom-Right: Map Controls Panel ── */}
-        <div className={`absolute bottom-48 transition-all duration-300 z-20 ${selectedVehicle ? 'hidden md:block right-[21rem]' : 'right-4'} ${controlsOpen ? 'w-52' : 'w-auto'}`}>
+        {/* ── Draggable Map Controls Panel (Mobile + Desktop) ── */}
+        <div
+          ref={controlsPanelRef}
+          style={controlsPos ? { left: `${controlsPos.x}px`, top: `${controlsPos.y}px` } : undefined}
+          className={`absolute z-20 ${
+            controlsPos
+              ? ''
+              : selectedVehicle
+                ? 'hidden md:block top-3 right-[21rem]'
+                : 'top-3 right-3'
+          } ${controlsOpen ? 'w-52' : 'w-auto'}`}
+        >
           <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-xl shadow-lg border border-slate-200/50 dark:border-slate-700/50 overflow-hidden">
             <button
               type="button"
-              onClick={() => setControlsOpen((prev) => !prev)}
+              onPointerDown={handleControlsPointerDown}
+              onPointerMove={handleControlsPointerMove}
+              onPointerUp={handleControlsPointerUp}
+              onPointerCancel={handleControlsPointerUp}
+              style={{ touchAction: 'none' }}
               aria-expanded={controlsOpen}
-              className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors ${
+              title="Drag to move, tap to toggle"
+              className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left cursor-grab active:cursor-grabbing select-none hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors ${
                 controlsOpen ? 'border-b border-slate-200/50 dark:border-slate-700/50' : ''
               }`}
             >
