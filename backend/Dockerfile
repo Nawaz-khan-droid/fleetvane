@@ -11,6 +11,6 @@ FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN apk upgrade --no-cache
 COPY --from=build /workspace/target/*.jar /app/app.jar
-ENV JAVA_TOOL_OPTIONS="-Xms64m -Xmx240m -XX:MaxMetaspaceSize=150m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
+ENV JAVA_TOOL_OPTIONS="-Xms64m -Xmx220m -XX:MaxMetaspaceSize=120m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

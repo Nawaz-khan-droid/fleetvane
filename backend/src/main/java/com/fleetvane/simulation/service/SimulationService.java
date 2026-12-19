@@ -10,6 +10,8 @@ import com.fleetvane.tracking.dto.VehicleLocationEvent;
 import com.fleetvane.tracking.entity.GpsDevice;
 import com.fleetvane.tracking.repository.GpsDeviceRepository;
 import com.fleetvane.tracking.repository.GpsEventRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -36,6 +38,8 @@ import java.util.concurrent.TimeUnit;
  */
 @Service
 public class SimulationService {
+
+    private static final Logger log = LoggerFactory.getLogger(SimulationService.class);
 
     private static final long TICK_DELAY_SECONDS = 2L;
     private static final long TICK_PERIOD_SECONDS = 5L;
@@ -200,8 +204,9 @@ public class SimulationService {
     private void tickSafely() {
         try {
             advanceVehicles();
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
             // Never kill the scheduler on transient tick errors
+            log.warn("Simulation tick failed: {}", ex.getMessage());
         }
     }
 
@@ -301,7 +306,9 @@ public class SimulationService {
                             true
                     );
                     ws.convertAndSend("/topic/simulation.vehicles", event);
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    log.debug("Failed to broadcast simulated vehicle {}: {}", v.plateNumber, ex.getMessage());
+                }
             }
 
             // Seamlessly reverse leg when destination is reached so simulated vehicles never stall
@@ -375,7 +382,9 @@ public class SimulationService {
                         cachedCorridorPaths.put(vehicleId, roadGeometry);
                         return roadGeometry;
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    log.debug("OSRM corridor fetch attempt {} failed for vehicle {}: {}", attempt + 1, vehicleId, ex.getMessage());
+                }
                 if (attempt == 0) {
                     try {
                         Thread.sleep(200L);

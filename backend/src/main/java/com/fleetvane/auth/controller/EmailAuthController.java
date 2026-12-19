@@ -254,10 +254,12 @@ public class EmailAuthController {
     // =========================================================================
     // ✕ MISTAKEN RECIPIENT REJECTION (Self-Healing Cleanup Task)
     // =========================================================================
+    public record RejectInvitationRequest(@jakarta.validation.constraints.NotBlank(message = "Invitation token is required") String token) {}
+
     @PostMapping("/reject-invitation")
     @Transactional
-    public ResponseEntity<?> rejectInvitation(@RequestBody Map<String, String> request) {
-        String token = request.get("token");
+    public ResponseEntity<?> rejectInvitation(@Valid @RequestBody RejectInvitationRequest request) {
+        String token = request.token();
         Optional<InvitationToken> inviteOpt = tokenRepository.findByTokenHash(InvitationTokenHasher.sha256(token));
 
         if (inviteOpt.isEmpty()) {

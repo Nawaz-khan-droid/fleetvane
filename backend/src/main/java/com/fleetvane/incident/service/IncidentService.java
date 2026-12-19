@@ -6,6 +6,8 @@ import com.fleetvane.incident.dto.CreateIncidentRequest;
 import com.fleetvane.incident.dto.IncidentReportDto;
 import com.fleetvane.incident.entity.IncidentReport;
 import com.fleetvane.incident.repository.IncidentReportRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +24,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class IncidentService {
+
+    private static final Logger log = LoggerFactory.getLogger(IncidentService.class);
 
     private final IncidentReportRepository incidentRepository;
     private final UserRepository userRepository;
@@ -101,7 +105,8 @@ public class IncidentService {
                     ws.convertAndSend("/topic/company." + dto.companyId() + ".incidents", dto);
                 }
                 ws.convertAndSend("/topic/fleet.incidents", dto);
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                log.warn("Failed to broadcast incident {} over WebSocket: {}", dto.id(), ex.getMessage());
             }
         }
         return dto;

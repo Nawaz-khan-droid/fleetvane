@@ -3,6 +3,8 @@ package com.fleetvane.admin.controller;
 import com.fleetvane.admin.dto.AdminDtos.*;
 import com.fleetvane.admin.service.AdminService;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -15,6 +17,8 @@ import java.util.Map;
 @RequestMapping("/api/admin")
 @PreAuthorize("hasAnyAuthority('ADMIN', 'ROLE_ADMIN')")
 public class AdminController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
     private final AdminService adminService;
 
@@ -66,7 +70,9 @@ public class AdminController {
         if (authentication != null && authentication.getName() != null) {
             try {
                 actingAdminId = Long.parseLong(authentication.getName());
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ex) {
+                log.debug("Could not parse acting admin ID from principal '{}'", authentication.getName());
+            }
         }
         adminService.deleteUser(userId, actingAdminId);
         return ResponseEntity.ok(Map.of("deleted", true, "userId", userId));

@@ -3,8 +3,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
-import { Client } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Truck, AlertCircle, Eye, EyeOff, Navigation, CheckCircle2, User, Phone, Mail, MapPinned, X, Activity, PackageCheck, Route, Loader2, Plus, Building2, MousePointerClick, Fuel, Weight, Boxes, ChevronDown, ChevronUp, SlidersHorizontal } from 'lucide-react';
@@ -501,7 +499,7 @@ export default function ManagerFleet() {
       return normalizePageResponse<Vehicle>(res.data).items;
     },
     enabled: !!authState.token,
-    refetchInterval: 12000,
+    refetchInterval: 60000,
   });
 
   const devicesQuery = useQuery({
@@ -514,7 +512,7 @@ export default function ManagerFleet() {
       return Array.isArray(res.data) ? res.data : [];
     },
     enabled: !!authState.token,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 
   const driversQuery = useQuery({
@@ -540,7 +538,7 @@ export default function ManagerFleet() {
       return normalizePageResponse<any>(res.data).items;
     },
     enabled: !!authState.token,
-    refetchInterval: 15000,
+    refetchInterval: 60000,
   });
 
   const { vehicles, setVehicles, drivers, setDrivers, setShipments } = useStore();

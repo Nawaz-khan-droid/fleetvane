@@ -24,7 +24,10 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @Component
 @Profile({"dev", "demo"})
@@ -83,13 +86,15 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        Company transportCompany = resolveOrCreateDemoCompany(DEMO_TRANSPORT_COMPANY_NAME, "TRANSPORT");
-        Company shipperCompany = resolveOrCreateDemoCompany(DEMO_SHIPPER_COMPANY_NAME, "SHIPPER");
+        List<Company> allCompanies = companyRepository.findAll();
+        Company transportCompany = resolveOrCreateDemoCompany(allCompanies, DEMO_TRANSPORT_COMPANY_NAME, "TRANSPORT");
+        Company shipperCompany = resolveOrCreateDemoCompany(allCompanies, DEMO_SHIPPER_COMPANY_NAME, "SHIPPER");
         seedUsers(transportCompany.getId(), shipperCompany.getId());
-        seedVehicles(transportCompany.getId());
-        seedDrivers();
-        seedShipments(transportCompany.getId());
-        alignDemoVehiclesToRoads(transportCompany.getId());
+        Map<String, Vehicle> vehiclesByPlate = seedVehicles(transportCompany.getId());
+        List<Vehicle> demoVehicles = List.copyOf(vehiclesByPlate.values());
+        seedDrivers(demoVehicles);
+        seedShipments(transportCompany.getId(), vehiclesByPlate);
+        alignDemoVehiclesToRoads(demoVehicles);
         synchronizeActiveAssignments(transportCompany.getId());
         log.info("=================================================================");
         log.info("FleetVane Pre-Seeded Demo Accounts Ready (isDemo = true):");
@@ -99,8 +104,8 @@ public class DataInitializer implements CommandLineRunner {
         log.info("=================================================================");
     }
 
-    private Company resolveOrCreateDemoCompany(String name, String type) {
-        Company company = companyRepository.findAll().stream()
+    private Company resolveOrCreateDemoCompany(List<Company> existingCompanies, String name, String type) {
+        Company company = existingCompanies.stream()
                 .filter(c -> name.equalsIgnoreCase(c.getName()))
                 .findFirst()
                 .orElseGet(() -> new Company(name, type));
@@ -138,21 +143,26 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
-    private void seedVehicles(Long transportId) {
+    private Map<String, Vehicle> seedVehicles(Long transportId) {
+        Map<String, Vehicle> existingByPlate = new HashMap<>();
+        for (Vehicle v : vehicleRepository.findAll()) {
+            if (v.getPlateNumber() != null) {
+                existingByPlate.put(v.getPlateNumber().toUpperCase(Locale.ROOT), v);
+            }
+        }
         // Ensure 5 demo vehicles exist with on-road MMR arterial coordinates along their active consignment corridors
-        createOrUpdateVehicle("MH-01-AB-1234", "TRUCK", "Tata Prima", 15000.0, 30.0, "DIESEL", "IN_USE", 19.0628, 72.9685, 78.0, 1L, transportId);
-        createOrUpdateVehicle("MH-02-CD-5678", "VAN", "Tata Ace EV", 2000.0, 8.0, "ELECTRIC", "IN_USE", 19.0405, 72.8412, 185.0, 3L, transportId);
-        createOrUpdateVehicle("MH-04-EF-9012", "TRUCK", "Ashok Leyland", 20000.0, 40.0, "DIESEL", "IN_USE", 19.2422, 73.0085, 215.0, 2L, transportId);
-        createOrUpdateVehicle("MH-46-GH-3456", "VAN", "Eicher Pro", 3500.0, 12.0, "DIESEL", "IN_USE", 18.9776, 73.0378, 82.0, 5L, transportId);
-        createOrUpdateVehicle("MH-12-IJ-7890", "TRUCK", "Mahindra Bolero Maxi Truck", 1500.0, 6.0, "DIESEL", "IN_USE", 19.1279, 72.8744, 98.0, 6L, transportId);
+        Map<String, Vehicle> demoByPlate = new HashMap<>();
+        demoByPlate.put("MH-01-AB-1234", createOrUpdateVehicle(existingByPlate, "MH-01-AB-1234", "TRUCK", "Tata Prima", 15000.0, 30.0, "DIESEL", "IN_USE", 19.0628, 72.9685, 78.0, 1L, transportId));
+        demoByPlate.put("MH-02-CD-5678", createOrUpdateVehicle(existingByPlate, "MH-02-CD-5678", "VAN", "Tata Ace EV", 2000.0, 8.0, "ELECTRIC", "IN_USE", 19.0405, 72.8412, 185.0, 3L, transportId));
+        demoByPlate.put("MH-04-EF-9012", createOrUpdateVehicle(existingByPlate, "MH-04-EF-9012", "TRUCK", "Ashok Leyland", 20000.0, 40.0, "DIESEL", "IN_USE", 19.2422, 73.0085, 215.0, 2L, transportId));
+        demoByPlate.put("MH-46-GH-3456", createOrUpdateVehicle(existingByPlate, "MH-46-GH-3456", "VAN", "Eicher Pro", 3500.0, 12.0, "DIESEL", "IN_USE", 18.9776, 73.0378, 82.0, 5L, transportId));
+        demoByPlate.put("MH-12-IJ-7890", createOrUpdateVehicle(existingByPlate, "MH-12-IJ-7890", "TRUCK", "Mahindra Bolero Maxi Truck", 1500.0, 6.0, "DIESEL", "IN_USE", 19.1279, 72.8744, 98.0, 6L, transportId));
+        return demoByPlate;
     }
 
-    private void createOrUpdateVehicle(String plate, String type, String model, Double capacity, Double volume,
-                                       String fuel, String status, Double lat, Double lng, Double heading, Long depotId, Long transportId) {
-        Vehicle v = vehicleRepository.findAll().stream()
-                .filter(veh -> plate.equalsIgnoreCase(veh.getPlateNumber()))
-                .findFirst()
-                .orElse(null);
+    private Vehicle createOrUpdateVehicle(Map<String, Vehicle> existingByPlate, String plate, String type, String model, Double capacity, Double volume,
+                                          String fuel, String status, Double lat, Double lng, Double heading, Long depotId, Long transportId) {
+        Vehicle v = existingByPlate.get(plate.toUpperCase(Locale.ROOT));
 
         if (v == null) {
             v = new Vehicle();
@@ -179,12 +189,12 @@ public class DataInitializer implements CommandLineRunner {
         v.setStatus(status);
         v.setDepotId(depotId);
         v.setCompanyId(transportId);
-        vehicleRepository.save(v);
+        return vehicleRepository.save(v);
     }
 
-    private void seedDrivers() {
-        List<Vehicle> vehicles = vehicleRepository.findAll().stream()
-                .filter(v -> v.getPlateNumber() != null && v.getPlateNumber().startsWith("MH-"))
+    private void seedDrivers(List<Vehicle> demoVehicles) {
+        List<Vehicle> vehicles = demoVehicles.stream()
+                .filter(v -> v.getPlateNumber() != null && v.getPlateNumber().startsWith("MH-") && v.getId() != null)
                 .sorted((a, b) -> a.getId().compareTo(b.getId()))
                 .toList();
 
@@ -211,12 +221,12 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
-    private void seedShipments(Long transportId) {
+    private void seedShipments(Long transportId, Map<String, Vehicle> vehiclesByPlate) {
         Long clientId = userRepository.findByEmail(clientEmail).map(User::getId).orElse(1L);
 
-        List<Vehicle> vehicles = vehicleRepository.findAll().stream()
+        List<Vehicle> vehicles = vehiclesByPlate.values().stream()
                 .filter(v -> v.getPlateNumber() != null && v.getPlateNumber().startsWith("MH-")
-                        && transportId.equals(v.getCompanyId()))
+                        && transportId.equals(v.getCompanyId()) && v.getId() != null)
                 .sorted((a, b) -> a.getId().compareTo(b.getId()))
                 .toList();
         if (vehicles.isEmpty()) return;
@@ -259,11 +269,11 @@ public class DataInitializer implements CommandLineRunner {
         }
 
         // Ensure each of the 5 demo vehicles has exactly one realistic active IN_TRANSIT consignment in MMR matching its corridor
-        Vehicle vTataPrima = vehicleRepository.findAll().stream().filter(v -> "MH-01-AB-1234".equalsIgnoreCase(v.getPlateNumber())).findFirst().orElse(null);
-        Vehicle vBolero = vehicleRepository.findAll().stream().filter(v -> "MH-02-CD-5678".equalsIgnoreCase(v.getPlateNumber())).findFirst().orElse(null);
-        Vehicle vAshok = vehicleRepository.findAll().stream().filter(v -> "MH-04-EF-9012".equalsIgnoreCase(v.getPlateNumber())).findFirst().orElse(null);
-        Vehicle vEicher = vehicleRepository.findAll().stream().filter(v -> "MH-46-GH-3456".equalsIgnoreCase(v.getPlateNumber())).findFirst().orElse(null);
-        Vehicle vTataAce = vehicleRepository.findAll().stream().filter(v -> "MH-12-IJ-7890".equalsIgnoreCase(v.getPlateNumber())).findFirst().orElse(null);
+        Vehicle vTataPrima = vehiclesByPlate.get("MH-01-AB-1234");
+        Vehicle vBolero = vehiclesByPlate.get("MH-02-CD-5678");
+        Vehicle vAshok = vehiclesByPlate.get("MH-04-EF-9012");
+        Vehicle vEicher = vehiclesByPlate.get("MH-46-GH-3456");
+        Vehicle vTataAce = vehiclesByPlate.get("MH-12-IJ-7890");
 
         if (vTataPrima != null) {
             updateOrSaveActiveShipment(vTataPrima.getId(), clientId, "Mumbai Port Container Terminal", 19.0370, 72.8534, "Navi Mumbai APMC Freight Hub", 19.0770, 72.9980, 4200.0, 150, 100, 80, d1, transportId, "Heavy Machinery");
@@ -308,11 +318,11 @@ public class DataInitializer implements CommandLineRunner {
         return false;
     }
 
-    private boolean hasRealLinkedDevice(Vehicle vehicle) {
+    private boolean hasRealLinkedDevice(Vehicle vehicle, List<DriverProfile> allProfiles) {
         if (gpsDeviceRepository == null || vehicle.getId() == null) {
             return false;
         }
-        for (DriverProfile dp : driverProfileRepository.findAll()) {
+        for (DriverProfile dp : allProfiles) {
             if (vehicle.getId().equals(dp.getVehicleId()) && dp.getUserId() != null) {
                 GpsDevice device = gpsDeviceRepository.findByDriverId(dp.getUserId()).orElse(null);
                 if (device != null && device.getGpsDeviceIdentifier() != null && !device.getGpsDeviceIdentifier().isBlank()) {
@@ -327,15 +337,13 @@ public class DataInitializer implements CommandLineRunner {
      * Snaps demo vehicles (when not actively tracked by a real Traccar device) onto an actual
      * OSRM road polyline vertex of their active IN_TRANSIT consignment so they render on-road.
      */
-    private void alignDemoVehiclesToRoads(Long transportId) {
+    private void alignDemoVehiclesToRoads(List<Vehicle> demoVehicles) {
         if (osrmRoutingService == null) {
             return;
         }
-        List<Vehicle> demoVehicles = vehicleRepository.findAll().stream()
-                .filter(v -> transportId.equals(v.getCompanyId()) && v.getPlateNumber() != null && v.getPlateNumber().startsWith("MH-"))
-                .toList();
+        List<DriverProfile> allProfiles = driverProfileRepository.findAll();
         for (Vehicle vehicle : demoVehicles) {
-            if (hasRealLinkedDevice(vehicle)) {
+            if (hasRealLinkedDevice(vehicle, allProfiles)) {
                 continue;
             }
             List<Shipment> active = shipmentRepository.findByVehicleIdAndStatusIn(vehicle.getId(), List.of("IN_TRANSIT", "DISPATCHED", "ASSIGNED"));

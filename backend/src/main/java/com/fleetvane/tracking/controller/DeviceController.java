@@ -9,6 +9,8 @@ import com.fleetvane.tracking.dto.UpdateGpsDeviceRequest;
 import com.fleetvane.tracking.service.DeviceService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +29,8 @@ import java.util.Map;
 @RequestMapping("/api/devices")
 @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'ROLE_MANAGER', 'ROLE_ADMIN')")
 public class DeviceController {
+
+    private static final Logger log = LoggerFactory.getLogger(DeviceController.class);
 
     private final DeviceService deviceService;
     private final UserRepository userRepository;
@@ -94,7 +98,8 @@ public class DeviceController {
                     }
                 }
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            log.debug("Unable to enumerate network interfaces for LAN IP detection: {}", ex.getMessage());
         }
         return fallback;
     }

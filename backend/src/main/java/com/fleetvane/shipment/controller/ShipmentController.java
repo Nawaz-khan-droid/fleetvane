@@ -4,6 +4,8 @@ import com.fleetvane.shipment.dto.CreateShipmentRequest;
 import com.fleetvane.shipment.dto.ShipmentDto;
 import com.fleetvane.shipment.dto.ProofOfDeliveryRequest;
 import com.fleetvane.shipment.service.ShipmentService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
@@ -28,7 +30,7 @@ public class ShipmentController {
         return userRepository.findById(Long.parseLong(userIdStr)).map(com.fleetvane.auth.entity.User::getCompanyId).orElse(null);
     }
 
-    public record UpdateStatusRequest(String status, ProofOfDeliveryRequest pod) {}
+    public record UpdateStatusRequest(@NotBlank(message = "Status is required") String status, @Valid ProofOfDeliveryRequest pod) {}
     public record AssignRequest(Long vehicleId, Long driverId) {}
 
     private String extractRole(Authentication auth) {
@@ -60,19 +62,19 @@ public class ShipmentController {
 
     @PostMapping({"", "/create"})
     @PreAuthorize("hasAnyAuthority('CLIENT', 'MANAGER', 'ADMIN', 'ROLE_CLIENT', 'ROLE_MANAGER', 'ROLE_ADMIN')")
-    public ShipmentDto createShipment(@RequestBody CreateShipmentRequest request, Authentication auth) {
+    public ShipmentDto createShipment(@Valid @RequestBody CreateShipmentRequest request, Authentication auth) {
         Long clientId = Long.parseLong(auth.getName());
         return shipmentService.createShipment(request, clientId);
     }
 
     @PutMapping("/{id}/assign")
     @PreAuthorize("hasAnyAuthority('MANAGER', 'ADMIN', 'ROLE_MANAGER', 'ROLE_ADMIN')")
-    public ShipmentDto assignShipment(@PathVariable Long id, @RequestBody AssignRequest request, Authentication auth) {
+    public ShipmentDto assignShipment(@PathVariable Long id, @Valid @RequestBody AssignRequest request, Authentication auth) {
         return shipmentService.assignShipment(id, request.vehicleId(), request.driverId(), getCurrentCompanyId(auth));
     }
 
     @PutMapping("/{id}/status")
-    public ShipmentDto updateStatus(@PathVariable Long id, @RequestBody UpdateStatusRequest request, Authentication auth) {
+    public ShipmentDto updateStatus(@PathVariable Long id, @Valid @RequestBody UpdateStatusRequest request, Authentication auth) {
         String role = extractRole(auth);
         Long userId = Long.parseLong(auth.getName());
         return shipmentService.updateStatus(id, request.status(), request.pod(), role, userId, getCurrentCompanyId(auth));
